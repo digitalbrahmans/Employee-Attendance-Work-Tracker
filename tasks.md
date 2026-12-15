@@ -1,0 +1,241 @@
+# Development Task Tracker (`tasks.md`)
+## Digital Brahmans – Employee Attendance & Work Tracker
+
+**Status Legend:**
+- `[ ]` Not Started
+- `[~]` In Progress
+- `[x]` Completed
+- `[!]` Blocked
+
+---
+
+## Project Progress Summary
+
+| Phase | Milestone Name | Total Tasks | Completed | In Progress | Blocked | Not Started | Progress |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Phase 1** | Project Setup | 4 | 0 | 0 | 0 | 4 | 0% |
+| **Phase 2** | Firebase Setup | 4 | 0 | 0 | 0 | 4 | 0% |
+| **Phase 3** | Authentication & Authorization | 5 | 0 | 0 | 0 | 5 | 0% |
+| **Phase 4** | Employee Management | 5 | 0 | 0 | 0 | 5 | 0% |
+| **Phase 5** | Attendance System | 4 | 0 | 0 | 0 | 4 | 0% |
+| **Phase 6** | Website Management | 4 | 0 | 0 | 0 | 4 | 0% |
+| **Phase 7** | Work Tracking | 6 | 0 | 0 | 0 | 6 | 0% |
+| **Phase 8** | Real-Time Team Activity | 4 | 0 | 0 | 0 | 4 | 0% |
+| **Phase 9** | Reports & CSV Export | 4 | 0 | 0 | 0 | 4 | 0% |
+| **Phase 10** | UI Polish & Responsive Design | 4 | 0 | 0 | 0 | 4 | 0% |
+| **Phase 11** | Security Testing | 4 | 0 | 0 | 0 | 4 | 0% |
+| **Phase 12** | Deployment | 3 | 0 | 0 | 0 | 3 | 0% |
+| **Total** | **All Phases** | **51** | **0** | **0** | **0** | **51** | **0%** |
+
+---
+
+## Phase 1: Project Setup
+
+- **T1.1** — Install required packages (`firebase`, `firebase-admin`, plus any dev/lint tools like `@firebase/eslint-plugin-security-rules`) and configure `package.json` scripts (`dev`, `build`, `start`, `lint`).
+  - **Priority:** P0 | **Dependencies:** None | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Dependencies install cleanly; `npm run lint` and `npm run build` succeed without errors.
+- **T1.2** — Set up Express + Vite full-stack entry point (`server.ts`) on port `3000` with `/api/health` endpoint and SPA fallback.
+  - **Priority:** P0 | **Dependencies:** T1.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** `GET /api/health` returns `{ status: "ok", timezone: "Asia/Kolkata" }` and React app renders at `/`.
+- **T1.3** — Configure HTML metadata (`index.html`, `metadata.json`), Tailwind CSS typography (`Inter` & `JetBrains Mono`), and base design tokens (`src/index.css`).
+  - **Priority:** P1 | **Dependencies:** T1.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Page title, OpenGraph tags, and fonts match Digital Brahmans branding in `design.md`.
+- **T1.4** — Implement shared TypeScript domain types (`src/types/`) and `Asia/Kolkata` timezone utility helpers (`src/lib/timezone.ts`, `server/utils/timezone.ts`).
+  - **Priority:** P0 | **Dependencies:** T1.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** `getISTDateKey()`, `formatISTTime()`, and `formatDuration()` return accurate `Asia/Kolkata` values independent of host OS timezone.
+
+---
+
+## Phase 2: Firebase Setup
+
+- **T2.1** — Provision Firebase Authentication and Cloud Firestore (confirm user-owned GCP/Firebase project + IAM permissions if using `firebase-admin` on server) and verify `firebase-applet-config.json`.
+  - **Priority:** P0 | **Dependencies:** T1.2 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** `firebase-applet-config.json` contains valid project and `firestoreDatabaseId`; Email/Password auth provider is enabled; public signup is disabled in app UI.
+- **T2.2** — Create `firebase-blueprint.json` defining entities (`UserProfile`, `Website`, `AttendanceRecord`, `WorkSession`, `EmployeeCounter`) and collection paths.
+  - **Priority:** P0 | **Dependencies:** T2.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** All fields, maxLengths, enums, and regex patterns (`^DB\d{3,}$`) match `architecture.md`.
+- **T2.3** — Initialize Client Firebase SDK (`src/lib/firebase.ts`) with explicit `firestoreDatabaseId`, `testConnection()`, and structured `handleFirestoreError()` (`src/lib/firestoreErrors.ts`), plus Server Firebase Admin SDK singleton (`server/firebaseAdmin.ts`).
+  - **Priority:** P0 | **Dependencies:** T2.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Client connects to Firestore without `client is offline` errors; server `firebase-admin` verifies ID tokens and accesses the exact `firestoreDatabaseId`.
+- **T2.4** — Author, lint (`@firebase/eslint-plugin-security-rules`), and deploy initial `firestore.rules` and composite indexes.
+  - **Priority:** P0 | **Dependencies:** T2.2, T2.3 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Zero ESLint security rule errors; rules deployed cleanly to Firebase project.
+
+---
+
+## Phase 3: Authentication & Authorization
+
+- **T3.1** — Implement `AuthContext` (`src/contexts/AuthContext.tsx`) with `onAuthStateChanged`, profile loading from `users/{uid}`, `authReady` gate, and inactive-user auto sign-out.
+  - **Priority:** P0 | **Dependencies:** T2.3 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** App waits for `authReady` before attaching listeners; inactive accounts are blocked with clear messaging.
+- **T3.2** — Build `LoginPage.tsx` with clean email/password sign-in form and **zero** public registration/sign-up options.
+  - **Priority:** P0 | **Dependencies:** T3.1, T1.3 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Valid credentials authenticate and route by role (`admin` vs `employee`); invalid credentials show clean inline error; no signup UI exists.
+- **T3.3** — Implement Express authentication & RBAC middleware (`server/middleware/auth.ts`: `requireAuth`, `requireAdmin`) verifying Firebase ID tokens and active Firestore status.
+  - **Priority:** P0 | **Dependencies:** T2.3 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Unauthenticated calls return `401`; non-admin calls to admin endpoints return `403`; inactive users return `403`.
+- **T3.4** — Implement frontend route guards (`RequireAuth`, `RequireRole`) and responsive application shell (`AppShell.tsx`, `Sidebar.tsx`, `Header.tsx`).
+  - **Priority:** P0 | **Dependencies:** T3.1, T3.2 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Employees cannot navigate to `/admin/*` views; sidebar shows role-appropriate navigation items.
+- **T3.5** — Provide secure initial Admin bootstrap procedure (script or one-time CLI setup documented for creating the first Admin account with `DB001` or `DB000` / initial admin role).
+  - **Priority:** P0 | **Dependencies:** T3.3 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** First Admin account can log in with `role: 'admin'` and manage the workspace.
+
+---
+
+## Phase 4: Employee Management
+
+- **T4.1** — Build backend `POST /api/admin/employees` endpoint with Firestore transaction generating atomic sequential `DB001`, `DB002`, ... IDs, creating Firebase Auth user, setting Custom Claims, and writing `users/{uid}`.
+  - **Priority:** P0 | **Dependencies:** T3.3 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Sequential `DB###` IDs never collide even under concurrent requests; Auth user rollback executes if Firestore write fails.
+- **T4.2** — Build backend `PATCH /api/admin/employees/:uid` endpoint enabling Admin to edit name, designation, role, status, and Employee ID (enforcing `^DB\d{3,}$` and uniqueness).
+  - **Priority:** P0 | **Dependencies:** T4.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Duplicate or malformed Employee IDs return `400`/`409`; updating `role` updates both Custom Claims and `users/{uid}`.
+- **T4.3** — Build backend `POST /api/admin/employees/:uid/reset-password` endpoint for Admin password resets.
+  - **Priority:** P1 | **Dependencies:** T4.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Admin can update an employee's password without exposing credentials in frontend code.
+- **T4.4** — Build Admin `EmployeesPage.tsx` with directory table, search/status filters, Create Employee modal, Edit Employee modal (including Employee ID edit), and Activate/Deactivate controls.
+  - **Priority:** P0 | **Dependencies:** T4.1, T4.2, T3.4 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Newly created employees immediately appear with their generated `DB###` ID and can sign in.
+- **T4.5** — Enforce in `firestore.rules` and UI that Employees cannot modify their own `role`, `employeeId`, or `status`.
+  - **Priority:** P0 | **Dependencies:** T2.4, T4.4 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Direct client Firestore updates to `users/{uid}` by non-admins are rejected by security rules.
+
+---
+
+## Phase 5: Attendance System
+
+- **T5.1** — Build backend `POST /api/attendance/check-in` endpoint computing server-side `Asia/Kolkata` `dateKey` (`YYYY-MM-DD`) and atomically creating `attendance/{uid}_{dateKey}` using `serverTimestamp()`.
+  - **Priority:** P0 | **Dependencies:** T3.3, T1.4 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** First check-in of the IST day succeeds (`201`); repeat attempt same IST day returns `409`; no check-out is required or created.
+- **T5.2** — Build `CheckInCard.tsx` component and `useTodayAttendance` hook for the Employee Dashboard and Header quick indicator.
+  - **Priority:** P0 | **Dependencies:** T5.1, T3.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Reflects real-time Checked-In status and exact IST timestamp; resets cleanly at `00:00 IST`.
+- **T5.3** — Build `MyAttendancePage.tsx` showing the logged-in employee's attendance history (IST date, check-in time, status) with pagination.
+  - **Priority:** P1 | **Dependencies:** T5.2 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Displays accurate historical records ordered newest first.
+- **T5.4** — Build Admin `AttendanceLogsPage.tsx` with date range (`Asia/Kolkata`) and employee filters.
+  - **Priority:** P1 | **Dependencies:** T5.1, T3.4 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Admin can inspect attendance across all employees and filter by IST date range and employee.
+
+---
+
+## Phase 6: Website Management
+
+- **T6.1** — Define Website CRUD operations (Firestore client/admin-validated mutations or `/api/admin/websites`) with URL/length validation and `firestore.rules` locking writes to Admin only.
+  - **Priority:** P0 | **Dependencies:** T2.4, T3.4 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Only Admin can create, edit, or archive websites; active employees can read websites.
+- **T6.2** — Build Admin `WebsitesPage.tsx` with table of websites, status badges (`active`, `maintenance`, `archived`), and Add/Edit Website modal.
+  - **Priority:** P0 | **Dependencies:** T6.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Admin can add, edit, and archive client websites cleanly with validation feedback.
+- **T6.3** — Build `useWebsites` hook providing real-time list of selectable (`active`/`maintenance`) websites for work session creation.
+  - **Priority:** P0 | **Dependencies:** T6.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Archived websites are excluded from new session dropdowns while historical session records still display `websiteName`.
+- **T6.4** — Verify historical resilience when a website status changes to `archived`.
+  - **Priority:** P2 | **Dependencies:** T6.3 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Existing completed sessions referencing archived websites render without errors or missing labels.
+
+---
+
+## Phase 7: Work Tracking
+
+- **T7.1** — Build backend `POST /api/sessions/start` and `POST /api/sessions/:sessionId/stop` endpoints using server timestamps and server-computed `durationSeconds`.
+  - **Priority:** P0 | **Dependencies:** T3.3, T6.1, T1.4 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Starting creates `status: 'active'` with `startedAt`; stopping updates only the target `sessionId` to `completed` with accurate `endedAt` and `durationSeconds`.
+- **T7.2** — Implement pre-start Conflict Detection query/check (`websiteId` + `status == 'active'`) and `ConflictWarningModal.tsx` showing active teammate(s), `DB###` ID, work description, and elapsed time.
+  - **Priority:** P0 | **Dependencies:** T7.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Starting on a website occupied by another employee opens the warning modal; user can Cancel or Continue Anyway to collaborate.
+- **T7.3** — Build `StartWorkSessionModal.tsx` / inline launcher allowing selection of any active website and entry of work description (3–500 chars), independent of attendance state.
+  - **Priority:** P0 | **Dependencies:** T6.3, T7.2 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Employee can start multiple concurrent sessions across different websites.
+- **T7.4** — Build `WorkSessionCard.tsx` with live `tabular-nums` elapsed timer and independent **Stop Session** button.
+  - **Priority:** P0 | **Dependencies:** T7.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Stopping one session does not stop or reset other active sessions owned by the same employee.
+- **T7.5** — Build `EmployeeDashboardPage.tsx` combining `CheckInCard`, active work session launcher, active session cards grid, and quick team snapshot.
+  - **Priority:** P0 | **Dependencies:** T5.2, T7.3, T7.4 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Employees can manage their entire daily workflow from one clean dashboard.
+- **T7.6** — Build `MyWorkHistoryPage.tsx` displaying completed personal work sessions with date/website filters and pagination.
+  - **Priority:** P1 | **Dependencies:** T7.1, T3.4 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Displays website, description, IST start/end times, and formatted duration (`HH:MM:SS`).
+
+---
+
+## Phase 8: Real-Time Team Activity
+
+- **T8.1** — Build `useTeamActivity` hook subscribing to active `users`, today's IST `attendance`, and `active` `workSessions` via Firestore `onSnapshot` (with IST midnight rollover refresh).
+  - **Priority:** P0 | **Dependencies:** T4.1, T5.1, T7.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Cleanly combines team state (`Working`, `Available`, `Not Checked In`) with zero memory leaks on unmount.
+- **T8.2** — Build `TeamActivityPage.tsx` accessible to all authenticated employees and Admin, displaying Employee Name, `DB###` ID, Attendance Status, Availability, Current Websites, and Active Work Descriptions.
+  - **Priority:** P0 | **Dependencies:** T8.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Updates in real time (< 2s) when any teammate checks in or starts/stops a website session.
+- **T8.3** — Build `AdminOverviewPage.tsx` featuring real-time KPI cards (`Checked In Today`, `Active Sessions`, `Available Employees`, `Active Websites`) and Live Work Monitor table.
+  - **Priority:** P0 | **Dependencies:** T8.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Admin sees live company-wide activity and active tasks at a glance.
+- **T8.4** — Add `Available Employees` filter/view on Team Activity so teammates and Admin can quickly identify idle/checked-in staff.
+  - **Priority:** P1 | **Dependencies:** T8.2 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Filtering by "Available" accurately lists employees checked in today with 0 active sessions.
+
+---
+
+## Phase 9: Reports & CSV Export
+
+- **T9.1** — Build Admin `ReportsPage.tsx` displaying filterable company-wide Work History and summary aggregations (hours per employee, hours per website, attendance summary).
+  - **Priority:** P1 | **Dependencies:** T5.4, T7.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Filters by IST date range, employee, website, and session status return accurate totals.
+- **T9.2** — Implement `GET /api/admin/reports/export` (or verified CSV builder) supporting `type=attendance` and `type=sessions` with CSV injection protection (escaping formula prefixes `=`, `+`, `-`, `@`).
+  - **Priority:** P1 | **Dependencies:** T9.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Downloads valid UTF-8 `.csv` files with IST-formatted timestamps and proper RFC 4180 quoting.
+- **T9.3** — Wire Attendance CSV Export and Work Sessions CSV Export buttons in Admin UI with loading states and empty-result handling.
+  - **Priority:** P1 | **Dependencies:** T9.2 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Admin can export filtered datasets in 1 click.
+- **T9.4** — Verify non-Admin users are blocked from report aggregation & CSV export endpoints (`403 Forbidden`).
+  - **Priority:** P0 | **Dependencies:** T9.2 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Employee role calling `/api/admin/reports/export` receives `403`.
+
+---
+
+## Phase 10: UI Polish & Responsive Design
+
+- **T10.1** — Implement skeleton loaders, purposeful empty states, and Toast notification system (`ToastContext`) across all pages.
+  - **Priority:** P1 | **Dependencies:** T7.5, T8.2, T9.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** No blank white flashes during async loads; all user actions emit clear feedback.
+- **T10.2** — Verify and refine mobile (`375px`), tablet (`768px`), and desktop (`1280px+`) layouts, including mobile slide-out sidebar drawer and responsive tables.
+  - **Priority:** P1 | **Dependencies:** T3.4, T10.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Zero horizontal page overflow at `375px`; all interactive controls easily tappable.
+- **T10.3** — Audit accessibility (keyboard navigation, Escape-to-close modals, ARIA roles/labels, WCAG AA contrast, visible focus rings).
+  - **Priority:** P1 | **Dependencies:** T10.2 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Core flows (Login, Check-in, Start/Stop Session, Conflict Modal) are fully keyboard-operable.
+- **T10.4** — Verify zero prohibited patterns (`window.alert`, inline layout styles, hardcoded mock records, `localStorage` data persistence).
+  - **Priority:** P0 | **Dependencies:** T10.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Codebase audit passes 100% compliance with `rules.md`.
+
+---
+
+## Phase 11: Security Testing
+
+- **T11.1** — Audit `firestore.rules` with `@firebase/eslint-plugin-security-rules` and run adversarial boundary checks (unauthenticated access, employee privilege escalation, cross-user session tampering, `counters` access).
+  - **Priority:** P0 | **Dependencies:** T2.4, T7.1, T9.4 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Zero ESLint rule errors; all unauthorized read/write attempts fail with `PERMISSION_DENIED`.
+- **T11.2** — Audit Express API endpoints for token verification, active-user check, input validation, CSV formula injection protection, and error sanitization.
+  - **Priority:** P0 | **Dependencies:** T4.2, T5.1, T7.1, T9.2 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** No stack traces leaked; malformed payloads return `400`; deactivated accounts return `403`.
+- **T11.3** — Verify client bundle (`dist/`) contains zero Firebase Admin SDK imports, service account credentials, or privileged secrets.
+  - **Priority:** P0 | **Dependencies:** T11.2 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** `npm run build` produces clean client bundle with zero server/admin secrets.
+- **T11.4** — Execute end-to-end verification of all 7 Acceptance Criteria (`AC-1` through `AC-7`) from `prd.md`.
+  - **Priority:** P0 | **Dependencies:** T11.1, T11.2, T11.3 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Every PRD acceptance criterion passes against live Firebase.
+
+---
+
+## Phase 12: Deployment
+
+- **T12.1** — Finalize `.env.example`, production build (`npm run build`), and `npm start` (`server.ts`) configuration.
+  - **Priority:** P0 | **Dependencies:** T11.4 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Production server boots cleanly on port `3000` and serves built SPA + API routes.
+- **T12.2** — Deploy finalized `firestore.rules` and composite indexes to production Firebase project and verify live IAM permissions for runtime service account.
+  - **Priority:** P0 | **Dependencies:** T12.1 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** Production Firestore rules and Admin SDK endpoints operate without permission errors.
+- **T12.3** — Perform post-deployment smoke test (Admin login, Employee `DB001` creation, Check-in IST, Multi-session tracking, Conflict modal, Team Activity sync, CSV export) and update `tasks.md` & `memory.md`.
+  - **Priority:** P0 | **Dependencies:** T12.2 | **Status:** `[ ]` Not Started
+  - **Acceptance Criteria:** All smoke tests pass in live deployed environment.

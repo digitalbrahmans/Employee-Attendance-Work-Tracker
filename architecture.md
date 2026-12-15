@@ -1,0 +1,323 @@
+# Technical Architecture Document
+## Digital Brahmans – Employee Attendance & Work Tracker
+
+**Version:** 1.0  
+**Target Stack:** React 19 + TypeScript + Tailwind CSS + Node.js/Express + Firebase Auth & Cloud Firestore  
+
+---
+
+## 1. System Overview
+
+The **Digital Brahmans – Employee Attendance & Work Tracker** follows a hybrid **Real-Time Client + Privileged Server** architecture:
+
+1. **Frontend (React SPA via Vite):** Connects directly to Firebase Auth for user sign-in and uses the Cloud Firestore Client SDK (`onSnapshot` and bounded queries) for low-latency real-time Team Activity updates, active work session timers, and read-only views governed by `firestore.rules`.
+2. **Backend (Node.js + Express in `server.ts`):** Serves the Vite dev/production app and exposes authenticated `/api/*` endpoints powered by the **Firebase Admin SDK**. Privileged operations—creating employee accounts, generating/editing sequential `DB`-prefixed Employee IDs, setting Custom Auth Claims (`role`), and server-authoritative `Asia/Kolkata` daily attendance check-ins—execute exclusively on the server.
+
+---
+
+## 2. Architecture Decisions
+
+| Decision | Choice | Rationale |
+| :--- | :--- | :--- |
+| **Privileged Account Creation** | Server-side Express API (`/api/admin/employees`) using Firebase Admin SDK | Prevents exposing admin credentials or allowing public signups; guarantees atomic Employee ID assignment and Auth Custom Claims creation in one workflow. |
+| **RBAC Enforcement** | Dual-layer: Firebase Auth Custom Claims (`role`, `employeeId`) + Firestore `users/{uid}` document + `firestore.rules` | Custom claims enable fast, zero-read rule checks (`request.auth.token.role == 'admin'`), while `users/{uid}` supports rich UI profiles and instant active-status checks. |
+| **Daily Attendance Uniqueness** | Deterministic document ID `{uid}_{YYYY-MM-DD}` (IST) created via `POST /api/attendance/check-in` | Guarantees at most 1 check-in per employee per `Asia/Kolkata` calendar day, eliminates client clock tampering, and prevents double-click race conditions. |
+| **Work Session Lifecycle** | Firestore `workSessions` documents with `serverTimestamp()` (`startedAt`, `endedAt`) | Allows independent start/stop per session across multiple concurrent websites without coupling to attendance state. |
+| **Real-Time Team Sync** | Firestore `onSnapshot` on `users`, today's `attendance`, and `active` `workSessions` | Delivers sub-second live updates to all connected employees while keeping reads bounded to active/today records. |
+| **Timezone Standard** | Server & client date formatting locked to `Asia/Kolkata` via `Intl.DateTimeFormat` | Ensures consistent IST dates regardless of browser/container OS timezone (e.g., UTC in Cloud Run). |
+
+---
+
+## 3. System Architecture Diagram
+
+```mermaid
+flowchart TB
+    subgraph Client["Browser (React + TypeScript + Tailwind CSS)"]
+        UI["Dashboard & Views"]
+        AuthCtx["AuthProvider (onAuthStateChanged)"]
+        FSClient["Firestore Client SDK (onSnapshot / queries)"]
+        APIClient["REST Client (Bearer Firebase ID Token)"]
+    end
+
+    subgraph Server["Node.js / Express (server.ts, Port 3000)"]
+        ViteMW["Vite Middleware / Static Dist"]
+        AuthMW["verifyFirebaseToken + requireAdmin Middleware"]
+        AdminRoutes["/api/admin/* (Employees, IDs, Reports)"]
+        AttendRoute["/api/attendance/check-in (IST Server Time)"]
+        FBAdmin["Firebase Admin SDK (Auth + Firestore)"]
+    end
+
+    subgraph Firebase["Google Firebase"]
+        FBAuth["Firebase Authentication"]
+        Firestore["Cloud Firestore (firestore.rules)"]
+    end
+
+    UI --> AuthCtx
+    AuthCtx --> FBAuth
+    UI --> FSClient
+    FSClient <-->|Real-time Listeners & Queries| Firestore
+    UI --> APIClient
+    APIClient -->|HTTPS + ID Token| AuthMW
+    AuthMW --> AdminRoutes
+    AuthMW --> AttendRoute
+    AdminRoutes --> FBAdmin
+    AttendRoute --> FBAdmin
+    FBAdmin -->|Privileged R/W & User Creation| FBAuth
+    FBAdmin -->|Transactions & Server Timestamps| Firestore
+```
+
+---
+
+## 4. Frontend Architecture
+
+### 4.1 Directory Structure
+- `src/lib/firebase.ts` — Initializes Firebase App, `getAuth(app)`, and `getFirestore(app, firebaseConfig.firestoreDatabaseId)` from `firebase-applet-config.json`, plus startup `testConnection()`.
+- `src/lib/timezone.ts` — `Asia/Kolkata` (`IST`) date key (`YYYY-MM-DD`), time display (`hh:mm A IST`), and duration formatter (`HH:MM:SS`).
+- `src/lib/firestoreErrors.ts` — Structured `OperationType`, `FirestoreErrorInfo`, and `handleFirestoreError()` helper.
+- `src/types/` — Shared TypeScript interfaces (`UserProfile`, `Website`, `AttendanceRecord`, `WorkSession`, `ConflictInfo`, `ApiResponse`).
+- `src/contexts/AuthContext.tsx` — Tracks `firebaseUser`, `profile`, `role`, `authReady`, and sign-in/sign-out methods; blocks access if `profile.status !== 'active'`.
+- `src/hooks/` — Custom hooks (`useTeamActivity`, `useMySessions`, `useWebsites`, `useAttendance`, `useToast`).
+- `src/components/` — Reusable UI primitives (buttons, modals, conflict warning dialog, status badges, tables, skeletons) and layout shell (Sidebar, Header).
+- `src/pages/` — Route views for Login, Employee Dashboard, Team Activity, My Attendance, My Work History, and Admin pages (Overview, Employees, Websites, Attendance Logs, Live Monitor, Work History & Reports).
+
+### 4.2 Auth Readiness Gate
+No Firestore `onSnapshot` listener or authenticated API call runs until `AuthContext` resolves `authReady === true`, `firebaseUser !== null`, and `profile?.status === 'active'`.
+
+---
+
+## 5. Backend Architecture (`server.ts`)
+
+### 5.1 Express + Vite Integration
+- Runs on port `3000` (`0.0.0.0`) as required by the runtime environment.
+- In development (`NODE_ENV !== 'production'`), mounts Vite via `vite.middlewares`.
+- In production, serves the built `dist/` assets with SPA fallback to `index.html`.
+- API routes are mounted under `/api/*` before the SPA fallback.
+
+### 5.2 Firebase Admin SDK Initialization & Project Ownership Note
+- Uses `firebase-admin/app`, `firebase-admin/auth`, and `firebase-admin/firestore` with Application Default Credentials (`initializeApp({ projectId })`) and explicit `getFirestore(app, firestoreDatabaseId)` when `firestoreDatabaseId` is set and not `(default)`.
+- **Important Infrastructure Constraint:** In AI Studio, server-side `firebase-admin` operations that access Firestore or manage Auth users (`createUser`, `setCustomUserClaims`, server Firestore writes) require a **user-owned Firebase/Google Cloud project** (with billing enabled and appropriate IAM roles `roles/datastore.user` and `roles/firebaseauth.admin` granted to the runtime service account). Google-hosted Starter Tier projects do not allow Admin SDK IAM grants; see `memory.md` and `tasks.md` for provisioning verification steps.
+- Never store or commit service account JSON key files.
+
+### 5.3 Authentication & Authorization Middleware
+1. `requireAuth`: Extracts `Authorization: Bearer <idToken>`, verifies via `adminAuth.verifyIdToken(token)`, verifies the user's Firestore `users/{uid}` status is `active`, and attaches `req.user = { uid, email, role, employeeId, name }`.
+2. `requireAdmin`: Checks `req.user.role === 'admin'` (verified from Custom Claims and/or `users/{uid}` document). Returns `403 Forbidden` otherwise.
+
+---
+
+## 6. Authentication Flow
+
+```mermaid
+sequenceDiagram
+    actor Admin
+    actor Employee
+    participant FE as React App
+    participant API as Express Backend
+    participant Auth as Firebase Auth
+    participant DB as Cloud Firestore
+
+    Note over Admin,DB: Admin Creates Employee Account (No Public Signup)
+    Admin->>FE: Submit Create Employee Form (name, email, password, designation, role)
+    FE->>API: POST /api/admin/employees (Bearer Admin ID Token)
+    API->>API: Verify Admin Token & Role
+    API->>DB: Transaction: Increment counters/employeeId -> "DB001"
+    API->>Auth: createUser(email, password, displayName)
+    API->>Auth: setCustomUserClaims(uid, { role, employeeId })
+    API->>DB: Set users/{uid} document
+    API-->>FE: 201 Created { uid, employeeId: "DB001", ... }
+
+    Note over Employee,DB: Employee Sign-In
+    Employee->>FE: Enter Email & Password (or Admin-provisioned Google account)
+    FE->>Auth: signInWithEmailAndPassword()
+    Auth-->>FE: ID Token + Claims (role, employeeId)
+    FE->>DB: Fetch users/{uid} & verify status == "active"
+    FE-->>Employee: Route to Employee Dashboard
+```
+
+---
+
+## 7. Firestore Database Structure & Schemas
+
+### 7.1 Collections Overview
+1. `counters/employeeId` (singleton counter document)
+2. `users/{uid}`
+3. `websites/{websiteId}`
+4. `attendance/{uid}_{YYYY-MM-DD}`
+5. `workSessions/{sessionId}`
+
+### 7.2 Collection Schemas
+
+#### `counters/employeeId`
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `lastNumber` | `number` | Monotonically increasing integer (starts at `0`, increments to `1` -> `DB001`). |
+| `updatedAt` | `Timestamp` | Last increment server timestamp. |
+
+#### `users/{uid}`
+| Field | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `uid` | `string` | Matches Firebase Auth `uid` and document ID. |
+| `employeeId` | `string` | Unique, matches `^DB\d{3,}$` (e.g., `DB001`). Admin-editable only. |
+| `name` | `string` | Full name (2–100 chars). |
+| `email` | `string` | Lowercase company email, unique. |
+| `role` | `'admin' \| 'employee'` | Authorization role. |
+| `designation` | `string` | Job title (e.g., `Frontend Developer`, `Agency Manager`), max 80 chars. |
+| `status` | `'active' \| 'inactive'` | Inactive users cannot log in or read/write data. |
+| `createdAt` | `Timestamp` | Server timestamp. |
+| `updatedAt` | `Timestamp` | Server timestamp. |
+| `createdBy` | `string` | Admin `uid` who created the account. |
+
+#### `websites/{websiteId}`
+| Field | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `id` | `string` | Firestore auto-ID. |
+| `name` | `string` | Client website display name (2–120 chars). |
+| `url` | `string` | Valid `https://` or `http://` URL (or empty string if internal/staging). |
+| `clientName` | `string` | Optional client/company name (0–100 chars). |
+| `status` | `'active' \| 'maintenance' \| 'archived'` | Only `active` (and optionally `maintenance`) websites appear in session-start selector. |
+| `createdAt` | `Timestamp` | Server timestamp. |
+| `updatedAt` | `Timestamp` | Server timestamp. |
+| `createdBy` | `string` | Admin `uid`. |
+
+#### `attendance/{uid}_{YYYY-MM-DD}`
+| Field | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `id` | `string` | Deterministic ID: `${uid}_${dateKey}` (prevents >1 check-in/day). |
+| `uid` | `string` | Employee Auth UID. |
+| `employeeId` | `string` | Snapshot of `DB001` at check-in time. |
+| `employeeName` | `string` | Snapshot of employee name. |
+| `dateKey` | `string` | `YYYY-MM-DD` strictly in `Asia/Kolkata` timezone. |
+| `checkedInAt` | `Timestamp` | Server timestamp at check-in. |
+| `timezone` | `string` | Literal `'Asia/Kolkata'`. |
+
+#### `workSessions/{sessionId}`
+| Field | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `id` | `string` | Firestore auto-ID. |
+| `uid` | `string` | Employee Auth UID. |
+| `employeeId` | `string` | Snapshot of `DB001`. |
+| `employeeName` | `string` | Snapshot of employee name. |
+| `websiteId` | `string` | Reference to `websites/{websiteId}`. |
+| `websiteName` | `string` | Denormalized website name for resilient history display. |
+| `description` | `string` | Task summary (3–500 chars). |
+| `status` | `'active' \| 'completed'` | Session state. |
+| `dateKey` | `string` | `YYYY-MM-DD` in `Asia/Kolkata` when session started. |
+| `startedAt` | `Timestamp` | Server timestamp on creation. |
+| `endedAt` | `Timestamp \| null` | `null` while `active`; server timestamp when stopped. |
+| `durationSeconds` | `number` | `0` while `active`; `Math.max(0, round((endedAt - startedAt)/1000))` on stop. |
+| `createdAt` | `Timestamp` | Server timestamp. |
+| `updatedAt` | `Timestamp` | Server timestamp. |
+
+### 7.3 Required Composite Indexes
+- `workSessions`: `(uid ASC, status ASC, startedAt DESC)` — employee active & completed sessions.
+- `workSessions`: `(websiteId ASC, status ASC)` — pre-start conflict check.
+- `workSessions`: `(status ASC, startedAt DESC)` — real-time Team Activity & Admin live monitor.
+- `workSessions`: `(dateKey DESC, startedAt DESC)` — Admin history & reports.
+- `attendance`: `(dateKey ASC, checkedInAt ASC)` — today's team attendance & Admin logs.
+- `attendance`: `(uid ASC, dateKey DESC)` — employee personal attendance history.
+
+---
+
+## 8. API Design (Express `/api/*`)
+
+All endpoints (except `/api/health`) require `Authorization: Bearer <Firebase ID Token>`.
+
+| Method & Path | Auth | Purpose | Request Body / Params | Response |
+| :--- | :--- | :--- | :--- | :--- |
+| `GET /api/health` | Public | Liveness check | — | `{ status: 'ok', timezone: 'Asia/Kolkata' }` |
+| `POST /api/admin/employees` | Admin | Create Firebase Auth user + assign sequential `DB###` ID + create `users/{uid}` | `{ name, email, password, designation, role }` | `201` `{ user }` |
+| `PATCH /api/admin/employees/:uid` | Admin | Edit employee profile, status, role, and/or Employee ID (with uniqueness check) | `{ name?, designation?, role?, status?, employeeId? }` | `200` `{ user }` |
+| `POST /api/admin/employees/:uid/reset-password` | Admin | Set/reset employee password via Admin Auth | `{ newPassword }` | `200` `{ success: true }` |
+| `POST /api/attendance/check-in` | Authenticated Active User | Server-authoritative daily check-in in `Asia/Kolkata` | `{}` (empty body; `uid` taken from verified token) | `201` `{ attendance }` or `409` if already checked in today |
+| `POST /api/sessions/start` | Authenticated Active User | Optional server-timestamped start (or validated direct Firestore write) | `{ websiteId, description, acknowledgeConflict }` | `201` `{ session }` |
+| `POST /api/sessions/:sessionId/stop` | Owner or Admin | Stop single active session, compute server duration | `{}` | `200` `{ session }` |
+| `GET /api/admin/reports/export` | Admin | Export filtered Attendance or Work Sessions CSV | `?type=attendance\|sessions&from=YYYY-MM-DD&to=YYYY-MM-DD&uid=&websiteId=` | `200` `text/csv` attachment |
+
+> **Note on Work Sessions Start/Stop:** Running session start/stop through `/api/sessions/start` and `/api/sessions/:sessionId/stop` (with Firestore `onSnapshot` reading `workSessions` in real time) guarantees 100% server-authoritative `startedAt`, `endedAt`, `durationSeconds`, and `dateKey` in `Asia/Kolkata`. Alternatively, if direct client Firestore writes are used for sessions, `firestore.rules` must enforce `startedAt == request.time`, `endedAt == request.time`, and `status` transitions. **Architecture Decision:** Use Express API endpoints for `check-in`, `sessions/start`, and `sessions/:id/stop` so `durationSeconds` and IST `dateKey` are always server-calculated, while Firestore `onSnapshot` powers all real-time reads!
+
+---
+
+## 9. Core Workflows
+
+### 9.1 Employee ID Generation Strategy
+1. Admin submits Create Employee request.
+2. Backend validates email uniqueness and fields.
+3. Inside a Firestore `runTransaction`:
+   - Read `counters/employeeId` (initialize `{ lastNumber: 0 }` if absent).
+   - Loop/increment `nextNum = lastNumber + 1` and format `candidate = "DB" + String(nextNum).padStart(3, "0")`.
+   - Query `users` where `employeeId == candidate` to guarantee no collision with any manually edited Admin ID (e.g., if Admin previously manually assigned `DB005`). If a collision exists, keep incrementing until an unused `DB###` ID is found.
+   - Persist updated `lastNumber` on `counters/employeeId`.
+4. Create Auth user + custom claims (`role`, `employeeId`) + `users/{uid}` document. If Auth creation succeeds but Firestore user write fails, roll back Auth user so no orphaned accounts remain.
+
+### 9.2 Attendance Flow (Check-In Only)
+1. User clicks **Check In** on dashboard.
+2. Backend derives `dateKey` from current server UTC time converted to `Asia/Kolkata` (`en-CA` locale yields `YYYY-MM-DD`).
+3. Backend computes `docId = "${uid}_${dateKey}"`.
+4. Firestore `create()` (not `set` overwrite) creates `attendance/{docId}`. If document already exists, Firestore throws `ALREADY_EXISTS`, and API returns `409 Conflict` ("Already checked in today at HH:MM IST").
+5. Real-time `onSnapshot` listener on `attendance` where `dateKey == todayIST` immediately updates the Team Activity and Employee Dashboard across all clients.
+
+### 9.3 Work Session Lifecycle & Conflict Detection
+
+```mermaid
+flowchart TD
+    A["Employee clicks 'Start Work Session'"] --> B["Select Active Website & Enter Description"]
+    B --> C["Query active workSessions where websiteId == selected AND status == 'active'"]
+    C --> D{"Any active sessions by OTHER employees?"}
+    D -- No --> G["POST /api/sessions/start"]
+    D -- Yes --> E["Show Conflict Warning Dialog (Employee Name, ID, Task Description, Elapsed Time)"]
+    E --> F{"Employee Choice"}
+    F -- Cancel --> H["Abort (No session created)"]
+    F -- Continue Anyway --> G
+    G --> I["Create workSessions doc (status: 'active', startedAt: serverTimestamp)"]
+    I --> J["Real-time onSnapshot updates Employee & Team Activity"]
+    J --> K["Employee clicks 'Stop' on specific session card"]
+    K --> L["POST /api/sessions/:id/stop (status: 'completed', endedAt: serverTimestamp, durationSeconds)"]
+    L --> M["Only that session stops; other active sessions continue"]
+```
+
+---
+
+## 10. Real-Time Synchronization & Quota Efficiency
+
+To stay well within Firestore read/update limits while delivering instant live updates:
+- **Listener 1 (`users`):** Listen to `users` where `status == 'active'` (3–5 documents total; negligible cost).
+- **Listener 2 (`attendance` today):** Listen to `attendance` where `dateKey == todayIST` (only today's check-ins, max 5 docs/day). Watch for IST midnight rollover via a lightweight 60-second client check that re-subscribes if `getTodayIST()` changes.
+- **Listener 3 (`workSessions` active):** Listen to `workSessions` where `status == 'active'` (bounded to currently running tasks across 3–4 employees).
+- **Historical Views (Attendance History, Work History, Reports):** Use paginated one-time `getDocs` queries with `limit(25)` and cursor pagination (`startAfter`), **not** unbounded `onSnapshot` listeners.
+
+---
+
+## 11. Security Architecture
+
+1. **Zero Public Signup:** Firebase Console Email/Password self-registration is never exposed in UI; Firebase Security Rules block unauthenticated reads/writes completely (`allow read, write: if false` default deny).
+2. **Firestore Security Rules (`firestore.rules`):**
+   - Helper functions: `isSignedIn()`, `isActiveUser()`, `isAdmin()`, `isOwner(uid)`.
+   - `users`: Active authenticated users can read active user profiles (for Team Activity); only Admin can write (or writes restricted to Admin SDK backend).
+   - `websites`: Active authenticated users can read; only Admin can create/update.
+   - `attendance`: Authenticated active users can read today's attendance (for Team Activity) or their own history; Admin can read all; writes performed via verified backend or strictly validated `request.auth.uid == resource.data.uid` with `request.time`.
+   - `workSessions`: Active authenticated users can read `active` sessions (for Team Activity & conflict detection) and their own sessions; Admin can read all; writes strictly owned by `uid` or Admin SDK.
+   - `counters`: Completely locked (`allow read, write: if false`) on client SDK; accessed exclusively by Admin SDK.
+3. **Token Verification:** Every Express API route verifies the Firebase ID token and checks `users/{uid}.status === 'active'` so deactivated employees are immediately locked out even before token expiry.
+
+---
+
+## 12. Error Handling & Deployment Architecture
+
+### 12.1 Error Handling
+- **Frontend:** `handleFirestoreError(error, operationType, path)` logs structured JSON context and passes critical failures to an `ErrorBoundary`, while user-action errors show non-blocking toast notifications.
+- **Backend:** Centralized Express error handler returning uniform `{ error: { code, message } }` JSON payloads without leaking stack traces in production.
+
+### 12.2 Deployment & Environment Variables
+- **Hosting:** Single Node.js service (`npm run build` -> `npm start` running `tsx server.ts` or compiled `node server.js` on port `3000`) serving both API and static Vite bundle, backed by Firebase Auth + Cloud Firestore.
+- **Environment Variables (`.env.example`):**
+  - `APP_URL`: Hosted application URL.
+  - `PORT`: `3000` (default).
+  - `GOOGLE_CLOUD_PROJECT` / `firebase-applet-config.json`: Project and `firestoreDatabaseId` configuration (no hardcoded secrets).
+
+---
+
+## 13. Scalability Considerations
+
+While Digital Brahmans currently has 3–4 employees and 1 Admin, the architecture scales cleanly to 50–100+ employees without structural changes:
+- `attendance/{uid}_{dateKey}` scales `O(1)` per check-in with zero query overhead for duplicate detection.
+- `status == 'active'` listeners scale linearly with concurrent active sessions, independent of total historical records.
+- Historical tables use composite-indexed `limit()` + cursor pagination so years of session history never degrade dashboard load times.
