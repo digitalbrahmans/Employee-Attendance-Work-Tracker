@@ -1,3 +1,5 @@
+import appletFirebaseConfig from '@/firebase-applet-config.json';
+
 export interface FirebaseClientConfig {
   apiKey: string;
   authDomain: string;
@@ -10,14 +12,45 @@ export interface FirebaseClientConfig {
 
 const rawEnv = import.meta.env;
 
+function pickEnvOnly(envVal: string | undefined): string {
+  const trimmedEnv = (envVal || '').trim();
+  if (
+    trimmedEnv &&
+    !trimmedEnv.startsWith('your-') &&
+    trimmedEnv !== 'remixed-project-id' &&
+    trimmedEnv !== 'remixed-firestore-database-id'
+  ) {
+    return trimmedEnv;
+  }
+  return '';
+}
+
+function pickConfigValue(envVal: string | undefined, appletVal: string | undefined): string {
+  return pickEnvOnly(envVal) || (appletVal || '').trim();
+}
+
+const hasExplicitEnvProject = Boolean(pickEnvOnly(rawEnv.VITE_FIREBASE_PROJECT_ID));
+const explicitEnvDbId = pickEnvOnly(rawEnv.VITE_FIREBASE_DATABASE_ID);
+
 export const firebaseConfig: FirebaseClientConfig = {
-  apiKey: (rawEnv.VITE_FIREBASE_API_KEY || '').trim(),
-  authDomain: (rawEnv.VITE_FIREBASE_AUTH_DOMAIN || '').trim(),
-  projectId: (rawEnv.VITE_FIREBASE_PROJECT_ID || '').trim(),
-  storageBucket: (rawEnv.VITE_FIREBASE_STORAGE_BUCKET || '').trim(),
-  messagingSenderId: (rawEnv.VITE_FIREBASE_MESSAGING_SENDER_ID || '').trim(),
-  appId: (rawEnv.VITE_FIREBASE_APP_ID || '').trim(),
-  firestoreDatabaseId: (rawEnv.VITE_FIREBASE_DATABASE_ID || '(default)').trim() || '(default)',
+  apiKey: pickConfigValue(rawEnv.VITE_FIREBASE_API_KEY, appletFirebaseConfig.apiKey),
+  authDomain: pickConfigValue(rawEnv.VITE_FIREBASE_AUTH_DOMAIN, appletFirebaseConfig.authDomain),
+  projectId: pickConfigValue(rawEnv.VITE_FIREBASE_PROJECT_ID, appletFirebaseConfig.projectId),
+  storageBucket: pickConfigValue(
+    rawEnv.VITE_FIREBASE_STORAGE_BUCKET,
+    appletFirebaseConfig.storageBucket,
+  ),
+  messagingSenderId: pickConfigValue(
+    rawEnv.VITE_FIREBASE_MESSAGING_SENDER_ID,
+    appletFirebaseConfig.messagingSenderId,
+  ),
+  appId: pickConfigValue(rawEnv.VITE_FIREBASE_APP_ID, appletFirebaseConfig.appId),
+  firestoreDatabaseId:
+    (hasExplicitEnvProject && explicitEnvDbId) ||
+    (explicitEnvDbId && explicitEnvDbId !== '(default)' ? explicitEnvDbId : '') ||
+    (appletFirebaseConfig.firestoreDatabaseId || '').trim() ||
+    explicitEnvDbId ||
+    '(default)',
 };
 
 const PLACEHOLDER_PREFIX = 'your-';
