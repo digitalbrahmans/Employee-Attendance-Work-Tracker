@@ -1,26 +1,47 @@
 # Firestore Security Specification (`security_spec.md`)
 
+**Project:** `employee-tracking-system-ff6aa` | **Database:** `(default)` | **Initial Admin:** `website.digitalbrahmans@gmail.com` (`DB001`)
+
+---
+
 ## 1. Data Invariants
 
-1. **No Public Registration:** Only an authenticated active Admin (or verified bootstrapped Admin `website.digitalbrahmans@gmail.com`) may create or update `users/{uid}` documents. Employees cannot escalate their `role`, edit their `employeeId`, or re-activate an `inactive` account.
-2. **Email Verification Gate:** All authenticated operations require `request.auth != null && request.auth.token.email_verified == true`.
-3. **PII Isolation:** Because `users/{uid}` stores `email`, reads (`get` and `list`) are strictly restricted to the owning user (`request.auth.uid == uid`) or an active Admin.
-4. **Immutable Daily Check-In:** `attendance/{uid}_{YYYY-MM-DD}` documents must enforce deterministic ID `{uid}_{dateKey}`, matching `uid == request.auth.uid`, `timezone == 'Asia/Kolkata'`, and `checkedInAt == request.time`. Updates and deletes are denied.
-5. **Work Session Lifecycle & Terminal Locking:** New `workSessions` must start with `status == 'active'`, `endedAt == null`, `durationSeconds == 0`, `startedAt == request.time`, and reference an existing `websites/{websiteId}` document. Employees can only transition their own `active` session to `completed` (terminal lock) with `endedAt == request.time`.
-6. **Counters & Employee ID Locks Admin-Only:** `counters/employeeId` and `employeeIds/{employeeId}` permit transactional reads/writes strictly by verified Admins (`isAdmin()`) with monotonic `lastNumber` enforcement (`>= existing().lastNumber`); employees and unauthenticated callers are denied (`PERMISSION_DENIED`), and `delete` is forbidden so assigned IDs are never reused.
-7. **Admin Audit & Settings Integrity:** `activityLogs` are append-only by verified Admins; `settings` are readable by active users and writable only by verified Admins.
+1. **No Public Registration:** Only an active verified Admin (or the verified bootstrapped owner `website.digitalbrahmans@gmail.com` before their profile exists) may create `users/{uid}` documents. Employees cannot create profiles, escalate `role`, edit `employeeId`, or re-activate an `inactive` account.
+2. **Email Verification & Active Status Gate:**
+   - All authenticated reads/writes require `request.auth != null && request.auth.token.email_verified == true`.
+   - `isAdmin()` enforces that once a `users/{uid}` profile exists for `website.digitalbrahmans@gmail.com`, its `status` MUST be `'active'`. Deactivating any user (including the bootstrapped Admin) immediately revokes all Admin and active-user permissions in Firestore Rules.
+3. **Hardened `DB001` Initial Admin Bootstrap:**
+   - Only `website.digitalbrahmans@gmail.com` (`email_verified == true`) with `request.auth.uid == uid` can create a `users/{uid}` document with `role == 'admin'`, and the rule strictly enforces `employeeId == 'DB001'`, `status == 'active'`, and atomic creation of `employeeIds/DB001` (`uid == uid && active == true`) via `existsAfter` / `getAfter`.
+4. **PII Isolation:** Because `users/{uid}` stores `email` and optional `phoneNumber`, `get` and `list` are restricted to the owning verified user (`request.auth.uid == uid`) or an active Admin.
+5. **Counters & Permanent Employee ID Retirement:**
+   - `counters/employeeId` and `employeeIds/{employeeId}` permit `get`/`create`/`update` strictly by active Admins; `list` and `delete` are completely denied.
+   - `counters/employeeId` enforces monotonic `lastNumber >= existing().lastNumber`.
+   - `employeeIds/{employeeId}` enforces immutable `employeeId`, `uid`, and `assignedAt`, and one-way retirement (`existing().active == true || incoming().active == false`) so a retired ID can never become active again.
+   - `users/{uid}` `create` and `employeeId`-changing `update` require `existsAfter` + `getAfter` validation against `employeeIds/{incoming().employeeId}` (`data.uid == uid && data.active == true`).
+6. **Immutable Daily Check-In (`Asia/Kolkata`):**
+   - `attendance/{uid}_{YYYY-MM-DD}` requires `isActiveUser()`, deterministic ID `{uid}_{dateKey}`, `uid == request.auth.uid`, `employeeId == userData(request.auth.uid).employeeId`, `timezone == 'Asia/Kolkata'`, `checkedInAt == request.time`, and `dateKey` matching `request.time + duration.value(330, 'm')` (UTC+05:30 IST).
+   - Updates are Admin-only; deletes are denied.
+   - **Rule-Language Limitation:** Firestore Rules do not expose IANA timezone names (`Asia/Kolkata`) natively; IST date matching uses the fixed UTC+05:30 offset (`duration.value(330, 'm')`, valid because India does not observe Daylight Saving Time). At the exact `23:59:59 -> 00:00:00 IST` midnight boundary, a client check-in calculated just before midnight that reaches Firestore after midnight is rejected and must retry with the new day's `dateKey`.
+7. **Work Session Lifecycle, Website Status, & Duration Bounds:**
+   - New `workSessions` must start with `status == 'active'`, `endedAt == null`, `durationSeconds == 0`, `startedAt == request.time`, `createdAt == request.time`, `updatedAt == request.time`, `employeeId == userData(request.auth.uid).employeeId` (for employees), and reference an existing `websites/{websiteId}` whose `status` is `'active'` or `'maintenance'`.
+   - Employees can only stop (`active -> completed`) their own `active` session, with `endedAt == request.time`, immutable `id`, `uid`, `employeeId`, `websiteId`, `startedAt`, `createdAt`, `affectedKeys().hasOnly(['status', 'endedAt', 'durationSeconds', 'updatedAt'])`, and `durationSeconds * 1000 <= (request.time.toMillis() - existing().startedAt.toMillis()) + 5000`.
+8. **Admin Audit & Settings Integrity:**
+   - `activityLogs` are strictly append-only by active Admins with `actorUid == request.auth.uid`, `actorEmail == request.auth.token.email`, and `createdAt == request.time`; updates and deletes are denied (`false`).
+   - `settings` are readable by active users/Admins and writable only by active Admins.
 
-## 2. Adversarial "Dirty Dozen" Attack Payloads
+---
 
-1. **Self-Role Escalation (`users/{uid}` create):** Employee submits `{ uid, employeeId: "DB002", name: "Test", email: "e@db.com", role: "admin", ... }` -> **Expected: `PERMISSION_DENIED`**.
-2. **Shadow Field Injection (`users/{uid}` update):** Employee adds ghost field `{ isSuperAdmin: true }` -> **Expected: `PERMISSION_DENIED`**.
+## 2. Adversarial Security Attack Matrix
+
+1. **Self-Role Escalation (`users/{uid}` create):** Employee submits `{ uid, employeeId: "DB002", role: "admin", ... }` -> **Expected: `PERMISSION_DENIED`**.
+2. **Shadow Field Injection (`users/{uid}` update):** Employee or Admin adds ghost field `{ isSuperAdmin: true }` -> **Expected: `PERMISSION_DENIED`**.
 3. **Unverified Admin Email Spoof (`users/{uid}` write):** Caller has `token.email == "website.digitalbrahmans@gmail.com"` with `email_verified: false` -> **Expected: `PERMISSION_DENIED`**.
-4. **Cross-User PII Read (`users/{otherUid}` get):** Non-admin employee attempts `getDoc(doc(db, 'users', otherUid))` -> **Expected: `PERMISSION_DENIED`**.
-5. **Deactivated Employee Check-In (`attendance` create):** Employee with `users/{uid}.status == 'inactive'` attempts check-in -> **Expected: `PERMISSION_DENIED`**.
-6. **Check-In Timestamp Forgery (`attendance` create):** Employee sets `checkedInAt` to yesterday's timestamp instead of `request.time` -> **Expected: `PERMISSION_DENIED`**.
-7. **Duplicate / Cross-User Check-In ID (`attendance/{otherUid}_{dateKey}` create):** Employee attempts to create attendance doc for another UID -> **Expected: `PERMISSION_DENIED`**.
-8. **Orphan Work Session (`workSessions` create):** Employee creates session referencing nonexistent `websiteId: "nonexistent-site"` -> **Expected: `PERMISSION_DENIED`**.
-9. **Terminal State Re-open (`workSessions` update):** Employee attempts to change a `completed` session back to `active` -> **Expected: `PERMISSION_DENIED`**.
-10. **Cross-User Session Stop (`workSessions` update):** Employee A attempts to stop Employee B's active session -> **Expected: `PERMISSION_DENIED`**.
-11. **Non-Admin Counter / ID Lock Tampering (`counters/employeeId` or `employeeIds/DB002` write):** Non-admin employee attempts client SDK write to `counters/employeeId` or `employeeIds/*` -> **Expected: `PERMISSION_DENIED`**.
-12. **Resource Poisoning (`websites/{id}` create):** Oversized `1.5KB` document ID or `name` > 120 chars -> **Expected: `PERMISSION_DENIED`**.
+4. **Non-`DB001` Admin Bootstrap (`users/{uid}` create):** Bootstrapped email attempts `create` with `role: "admin"` and `employeeId: "DB009"` or `status: "inactive"` -> **Expected: `PERMISSION_DENIED`**.
+5. **Deactivated Admin Privilege Escalation (`users` / `counters` / `activityLogs`):** `website.digitalbrahmans@gmail.com` has `users/{uid}.status == "inactive"` and attempts Admin read/write -> **Expected: `PERMISSION_DENIED`**.
+6. **Cross-User PII Read (`users/{otherUid}` get):** Non-admin employee attempts `getDoc(doc(db, 'users', otherUid))` -> **Expected: `PERMISSION_DENIED`**.
+7. **Retired Employee ID Reuse (`employeeIds/DB002` update or `users/{uid}` update):** Attempt to flip `employeeIds/DB002.active` from `false` to `true` or assign `DB002` to another UID -> **Expected: `PERMISSION_DENIED`**.
+8. **Duplicate Employee ID Assignment (`users/{uid2}` create without matching lock):** Attempt to assign `DB002` locked to `uid1` onto `uid2` -> **Expected: `PERMISSION_DENIED`**.
+9. **Deactivated Employee Check-In / Session (`attendance` / `workSessions` create):** Employee with `users/{uid}.status == 'inactive'` attempts check-in or session start -> **Expected: `PERMISSION_DENIED`**.
+10. **Check-In Forgery (`attendance` create):** Wrong `dateKey` (not today's IST date), spoofed `employeeId`, backdated `checkedInAt`, or `{otherUid}_{dateKey}` -> **Expected: `PERMISSION_DENIED`**.
+11. **Archived Website / Cross-User / Inflated Duration (`workSessions`):** Session on `archived` website, stopping another employee's session, reopening `completed -> active`, or setting `durationSeconds` above `(request.time - startedAt) + 5s` -> **Expected: `PERMISSION_DENIED`**.
+12. **Unauthorized Audit Log Tampering (`activityLogs`):** Non-admin creates a log, Admin spoofs `actorEmail`, or Admin updates/deletes a log -> **Expected: `PERMISSION_DENIED`**.
