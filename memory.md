@@ -107,14 +107,19 @@
   - Built Admin-only `EmployeesPage.tsx` (responsive desktop table + mobile cards, search, status filter, sorting, pagination, skeletons, empty/error states), `CreateEmployeeModal.tsx`, `EditEmployeeModal.tsx`, `ToggleEmployeeStatusModal.tsx`, and `EmployeeProfilePage.tsx` (`/employees/:uid`).
   - Hardened `AuthContext.tsx` with a live `onSnapshot` listener on `users/{uid}` for immediate client sign-out when deactivated and automatic `sendEmailVerification` delivery on first unverified manual login attempt.
 
+- **Phase 5 (Attendance Management Module) Implemented:**
+  - Implemented `src/services/attendanceService.ts` (`AttendanceServiceError`, `getUserAttendanceForDate`, `checkInToday`, `subscribeToTodayAttendance`, `fetchMyAttendanceHistory`, `subscribeToAdminAttendanceByDate`, `fetchAdminAttendanceByRange`) strictly aligned with published `firestore.rules` (7-field whitelist, `${uid}_${dateKey}` ID, `serverTimestamp()`, `Asia/Kolkata` `dateKey`).
+  - Implemented `TodayAttendanceProvider` (`src/contexts/AttendanceContext.tsx`) and `useTodayAttendance` hook (`src/hooks/useTodayAttendance.ts`), mounted in `AppShell.tsx`, with automatic listener re-subscription on `00:00 Asia/Kolkata` date rollover.
+  - Built `CheckInCard.tsx`, wired live Check-In into `EmployeeDashboardPage.tsx`, and added the Header quick Check-In indicator/action in `Header.tsx`.
+  - Built `EmployeeAttendanceHistory.tsx` (personal attendance query scoped via `where('uid', '==', uid)`, IST `From`/`To` date filters, responsive desktop table + mobile cards, pagination).
+  - Built `AdminAttendanceDashboard.tsx` (live Daily Overview showing both Checked In and Not Checked In active employees + Date Range Logs with employee, status, and search filters + pagination) and wired both Admin (`Team Attendance` / `My Attendance` tabs) and Employee views into `AttendancePage.tsx`.
+
 ### Pending Work
-- **Manual Firebase Console Setup & Live Smoke Testing (`employee-tracking-system-ff6aa`):**
-  1. Publish `firestore.rules` in Firebase Console (`employee-tracking-system-ff6aa` → Firestore Database `(default)` → Rules) after reviewing.
-  2. Verify **Email/Password** sign-in provider is enabled under **Authentication → Sign-in method**.
-  3. Ensure the initial Admin user (`website.digitalbrahmans@gmail.com`) exists in Firebase Console Authentication with `email_verified = true`, then sign in at `/login` to bootstrap `DB001`.
-  4. For each new employee, create their Auth user manually in Firebase Console (`Authentication → Users`) and register their UID in the Admin `Employees` page.
-  5. Complete live end-to-end verification in Firebase Console + browser.
-- Phases 5 through 12 (`T5.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started`.
+- **Manual Firebase Console / Browser Smoke Testing for Phase 5 (`employee-tracking-system-ff6aa`):**
+  1. Test Employee daily check-in, duplicate check-in protection, header quick badge, and personal attendance history with a verified active employee account.
+  2. Test Admin Daily Overview, Date Range Logs, filters, and Admin personal check-in (`My Attendance` tab).
+  3. Verify `PERMISSION_DENIED` blocking for deactivated employee accounts (`status: 'inactive'`).
+- Phases 6 through 12 (`T6.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started`.
 
 ---
 
@@ -135,7 +140,10 @@
 4. **Initial Admin Bootstrap:**
    - First sign-in by verified `website.digitalbrahmans@gmail.com` idempotently provisions `DB001` (`users/{uid}`), `counters/employeeId` (`lastNumber: 1`), and `employeeIds/DB001` atomically without overwriting existing records.
 5. **IST Midnight Rollover:**
-   - Real-time `attendance` listeners filter on `dateKey == todayIST`. Frontend hooks must check periodically (e.g., every 60 seconds) whether `getISTDateKey()` has rolled over at `00:00 Asia/Kolkata` and re-subscribe automatically.
+   - Real-time `attendance` listeners filter on `dateKey == todayIST`. `TodayAttendanceProvider` and `AdminAttendanceDashboard` bind to `useIstClock().dateKey` (updated every 30s) so listeners re-subscribe automatically at `00:00 Asia/Kolkata`.
+6. **Phase 5 Security Rules & Check-Out Compatibility Findings:**
+   - **Check-In Only Boundary:** Published `firestore.rules` (`isValidAttendanceRecord` `hasOnly(['id', 'uid', 'employeeId', 'employeeName', 'dateKey', 'checkedInAt', 'timezone'])` and `allow update: if isAdmin()`) matches `prd.md` (`FR-301`, `BR-03`) and prohibits employee Check-Out or working-duration fields on `attendance`.
+   - **`allow get` vs `allow list` on `attendance`:** Published `allow get` checks `existing().uid == request.auth.uid`, which fails with `PERMISSION_DENIED` on non-existent docs for non-admin employees. Client reads (`getUserAttendanceForDate`, `subscribeToTodayAttendance`) use `allow list` queries (`where('uid', '==', uid)` + `where('dateKey', '==', dateKey)` + `limit(1)`), and non-admin check-ins use direct `setDoc` (`create`) with race re-querying instead of `transaction.get()`.
 
 ---
 

@@ -1,9 +1,24 @@
 import { EMPLOYEE_ID_REGEX, VALIDATION_LIMITS } from '@/src/constants/app';
 
 const FIREBASE_UID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isValidFirebaseUid(value: string): boolean {
   return FIREBASE_UID_REGEX.test(value.trim());
+}
+
+export function isValidDateKey(value: string): boolean {
+  const trimmed = value.trim();
+  if (!DATE_KEY_REGEX.test(trimmed)) {
+    return false;
+  }
+  const [year, month, day] = trimmed.split('-').map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
 }
 
 export function isValidEmployeeId(value: string): boolean {

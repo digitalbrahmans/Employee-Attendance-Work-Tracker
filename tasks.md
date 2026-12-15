@@ -17,7 +17,7 @@
 | **Phase 2** | Firebase Setup | 4 | 2 | 2 | 0 | 0 | 50% |
 | **Phase 3** | Authentication & Authorization | 5 | 4 | 1 | 0 | 0 | 80% |
 | **Phase 4** | Employee Management | 5 | 2 | 2 | 1 | 0 | 40% |
-| **Phase 5** | Attendance System | 4 | 0 | 0 | 0 | 4 | 0% |
+| **Phase 5** | Attendance System | 4 | 3 | 1 | 0 | 0 | 75% |
 | **Phase 6** | Website Management | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 7** | Work Tracking | 6 | 0 | 0 | 0 | 6 | 0% |
 | **Phase 8** | Real-Time Team Activity | 4 | 0 | 0 | 0 | 4 | 0% |
@@ -25,7 +25,7 @@
 | **Phase 10** | UI Polish & Responsive Design | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 11** | Security Testing | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 12** | Deployment | 3 | 0 | 0 | 0 | 3 | 0% |
-| **Total** | **All Phases** | **51** | **12** | **5** | **1** | **33** | **24%** |
+| **Total** | **All Phases** | **51** | **15** | **6** | **1** | **29** | **29%** |
 
 ---
 
@@ -103,20 +103,20 @@
 
 ---
 
-## Phase 5: Attendance System
+## Phase 5: Attendance System (Client SDK + Published Rules)
 
-- **T5.1** — Build backend `POST /api/attendance/check-in` endpoint computing server-side `Asia/Kolkata` `dateKey` (`YYYY-MM-DD`) and atomically creating `attendance/{uid}_{dateKey}` using `serverTimestamp()`.
-  - **Priority:** P0 | **Dependencies:** T3.3, T1.4 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** First check-in of the IST day succeeds (`201`); repeat attempt same IST day returns `409`; no check-out is required or created.
-- **T5.2** — Build `CheckInCard.tsx` component and `useTodayAttendance` hook for the Employee Dashboard and Header quick indicator.
-  - **Priority:** P0 | **Dependencies:** T5.1, T3.1 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Reflects real-time Checked-In status and exact IST timestamp; resets cleanly at `00:00 IST`.
-- **T5.3** — Build `MyAttendancePage.tsx` showing the logged-in employee's attendance history (IST date, check-in time, status) with pagination.
-  - **Priority:** P1 | **Dependencies:** T5.2 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Displays accurate historical records ordered newest first.
-- **T5.4** — Build Admin `AttendanceLogsPage.tsx` with date range (`Asia/Kolkata`) and employee filters.
-  - **Priority:** P1 | **Dependencies:** T5.1, T3.4 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Admin can inspect attendance across all employees and filter by IST date range and employee.
+- **T5.1** — Implement daily IST attendance service (`src/services/attendanceService.ts`) atomically creating `attendance/{uid}_{dateKey}` (`Asia/Kolkata`) using `serverTimestamp()`, exact 7-field schema validation matching published `firestore.rules`, and race-safe duplicate detection.
+  - **Priority:** P0 | **Dependencies:** T3.3, T1.4 | **Status:** `[~]` In Progress (Implemented via Client SDK + published `firestore.rules` because runtime lacks `firebase-admin` IAM; build & type-check verified; awaiting live Firebase Admin & Employee smoke test)
+  - **Acceptance Criteria:** First check-in of the IST day succeeds; repeat attempt same IST day is blocked with a clear timestamped message; no check-out is created (per `prd.md` & `firestore.rules`).
+- **T5.2** — Build `CheckInCard.tsx`, `TodayAttendanceProvider` (`src/contexts/AttendanceContext.tsx`), and `useTodayAttendance` hook for the Employee Dashboard (`EmployeeDashboardPage.tsx`) and `Header.tsx` quick indicator.
+  - **Priority:** P0 | **Dependencies:** T5.1, T3.1 | **Status:** `[x]` Completed
+  - **Acceptance Criteria:** Reflects real-time Checked-In status and exact IST timestamp; re-subscribes cleanly at `00:00 Asia/Kolkata` rollover.
+- **T5.3** — Build `EmployeeAttendanceHistory.tsx` and Employee view in `AttendancePage.tsx` showing personal attendance history (`Asia/Kolkata` date, check-in time, status) with IST date range filters and pagination.
+  - **Priority:** P1 | **Dependencies:** T5.2 | **Status:** `[x]` Completed
+  - **Acceptance Criteria:** Displays accurate historical records scoped via `where('uid', '==', uid)` ordered newest first.
+- **T5.4** — Build `AdminAttendanceDashboard.tsx` and Admin view in `AttendancePage.tsx` with live Daily Overview (Checked In + Not Checked In breakdown), Date Range Logs (`Asia/Kolkata`), employee/status/search filters, and pagination.
+  - **Priority:** P1 | **Dependencies:** T5.1, T3.4 | **Status:** `[x]` Completed
+  - **Acceptance Criteria:** Admin can inspect live daily attendance and filter historical team logs by IST date range, employee, status, and search query.
 
 ---
 

@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LogOut, Menu } from 'lucide-react';
+import { CalendarCheck, CheckCircle2, LogOut, Menu } from 'lucide-react';
 import { Button, EmployeeIdChip } from '@/src/components/ui';
 import { ROUTE_TITLES } from '@/src/constants/navigation';
 import { ROUTES } from '@/src/constants/routes';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useToast } from '@/src/contexts/ToastContext';
 import { useIstClock } from '@/src/hooks/useIstClock';
+import { useTodayAttendance } from '@/src/hooks/useTodayAttendance';
+import { formatISTTime } from '@/src/utils/timezone';
 
 interface HeaderProps {
   onOpenMobileMenu: () => void;
@@ -18,6 +20,7 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
   const { profile, logout } = useAuth();
   const { showToast } = useToast();
   const { headerClock } = useIstClock();
+  const { todayRecord, loading: attendanceLoading, checkingIn, checkIn } = useTodayAttendance();
   const [signingOut, setSigningOut] = useState(false);
 
   const routeInfo =
@@ -65,17 +68,40 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-3 sm:gap-4">
+      <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
         <div
-          className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs font-medium text-slate-700 tabular-nums md:flex"
+          className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs font-medium text-slate-700 tabular-nums lg:flex"
           title="Standard workspace timezone: Asia/Kolkata"
         >
           <span>{headerClock}</span>
         </div>
 
+        {profile && !attendanceLoading ? (
+          todayRecord ? (
+            <div
+              className="hidden items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-mono text-xs font-medium text-emerald-700 tabular-nums sm:inline-flex"
+              title={`Checked in on ${todayRecord.dateKey}`}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" strokeWidth={1.75} />
+              <span>Checked In · {formatISTTime(todayRecord.checkedInAt)}</span>
+            </div>
+          ) : profile.status === 'active' ? (
+            <Button
+              variant="primary"
+              size="sm"
+              isLoading={checkingIn}
+              onClick={() => void checkIn()}
+              leftIcon={<CalendarCheck className="h-3.5 w-3.5" />}
+              className="hidden sm:inline-flex"
+            >
+              {checkingIn ? 'Checking In...' : 'Check In'}
+            </Button>
+          ) : null
+        ) : null}
+
         {profile ? (
           <div className="flex items-center gap-2.5">
-            <div className="hidden items-center gap-2 sm:flex">
+            <div className="hidden items-center gap-2 md:flex">
               <span className="text-sm font-medium text-slate-700">{profile.name}</span>
               <EmployeeIdChip employeeId={profile.employeeId} />
             </div>

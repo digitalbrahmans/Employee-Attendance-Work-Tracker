@@ -1,14 +1,13 @@
 import { Link } from 'react-router-dom';
-import { CalendarCheck, Clock, Play } from 'lucide-react';
+import { Clock, Play } from 'lucide-react';
 import { PageHeader } from '@/src/components/common/PageHeader';
+import { CheckInCard } from '@/src/components/domain/attendance/CheckInCard';
 import { Button, Card, CardHeader, EmployeeIdChip, EmptyState, StatusBadge } from '@/src/components/ui';
 import { ROUTES } from '@/src/constants/routes';
 import { useAuth } from '@/src/contexts/AuthContext';
-import { useIstClock } from '@/src/hooks/useIstClock';
 
 export function EmployeeDashboardPage() {
   const { profile } = useAuth();
-  const { fullDate } = useIstClock();
 
   return (
     <div className="space-y-6">
@@ -16,30 +15,18 @@ export function EmployeeDashboardPage() {
         title="Employee Dashboard"
         description="Daily check-in and independent multi-website work tracking in Asia/Kolkata (IST)."
         actions={
-          <Link to={ROUTES.teamActivity}>
-            <Button variant="secondary">View Team Activity</Button>
-          </Link>
+          <>
+            <Link to={ROUTES.attendance}>
+              <Button variant="secondary">My Attendance</Button>
+            </Link>
+            <Link to={ROUTES.teamActivity}>
+              <Button variant="secondary">View Team Activity</Button>
+            </Link>
+          </>
         }
       />
 
-      <Card padding="lg">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-slate-900">Daily Attendance</h2>
-              <StatusBadge tone="planned" label="Phase 5 Check-In" />
-            </div>
-            <p className="font-mono text-xs text-slate-500 tabular-nums">{fullDate}</p>
-            <p className="text-sm text-slate-600">
-              Signed in as <span className="font-medium text-slate-900">{profile?.name}</span>.
-              Daily attendance is Check-In only and independent of website work sessions.
-            </p>
-          </div>
-          <Button disabled leftIcon={<CalendarCheck className="h-4 w-4" />}>
-            Check In Now
-          </Button>
-        </div>
-      </Card>
+      <CheckInCard />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">

@@ -1,32 +1,70 @@
-import { CalendarCheck } from 'lucide-react';
+import { useState } from 'react';
+import { CalendarCheck, Users } from 'lucide-react';
 import { PageHeader } from '@/src/components/common/PageHeader';
-import { Card, CardHeader, EmptyState, StatusBadge } from '@/src/components/ui';
+import { AdminAttendanceDashboard } from '@/src/components/domain/attendance/AdminAttendanceDashboard';
+import { CheckInCard } from '@/src/components/domain/attendance/CheckInCard';
+import { EmployeeAttendanceHistory } from '@/src/components/domain/attendance/EmployeeAttendanceHistory';
+import { StatusBadge } from '@/src/components/ui';
+import { useAuth } from '@/src/contexts/AuthContext';
 import { useIstClock } from '@/src/hooks/useIstClock';
 
+type AdminTab = 'team' | 'personal';
+
 export function AttendancePage() {
+  const { role } = useAuth();
   const { dateKey } = useIstClock();
+  const [adminTab, setAdminTab] = useState<AdminTab>('team');
+
+  const isAdmin = role === 'admin';
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Attendance"
-        description="Server-authoritative daily check-ins recorded in Asia/Kolkata (IST)."
-        actions={<StatusBadge tone="planned" label="Phase 5 Attendance" />}
+        title={isAdmin ? 'Attendance Monitor' : 'My Attendance'}
+        description="Daily check-in attendance records locked to Asia/Kolkata (IST). Check-in only under v1.0 policy."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge tone="working" label={`IST · ${dateKey}`} />
+            {isAdmin ? (
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('team')}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    adminTab === 'team'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Users className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  Team Attendance
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminTab('personal')}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                    adminTab === 'personal'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <CalendarCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  My Attendance
+                </button>
+              </div>
+            ) : null}
+          </div>
+        }
       />
 
-      <Card>
-        <CardHeader
-          title="Attendance Records"
-          description={`Current IST date key: ${dateKey}`}
-        />
-        <div className="mt-5">
-          <EmptyState
-            icon={<CalendarCheck className="h-5 w-5" strokeWidth={1.75} />}
-            title="No attendance records loaded"
-            description="Daily check-in history and Admin date-range filters will appear here once Phase 5 backend endpoints and Firestore queries are implemented."
-          />
+      {isAdmin && adminTab === 'team' ? (
+        <AdminAttendanceDashboard />
+      ) : (
+        <div className="space-y-6">
+          <CheckInCard />
+          <EmployeeAttendanceHistory />
         </div>
-      </Card>
+      )}
     </div>
   );
 }

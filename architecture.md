@@ -255,11 +255,10 @@ All endpoints (except `/api/health`) require `Authorization: Bearer <Firebase ID
 4. Create Auth user + custom claims (`role`, `employeeId`) + `users/{uid}` document. If Auth creation succeeds but Firestore user write fails, roll back Auth user so no orphaned accounts remain.
 
 ### 9.2 Attendance Flow (Check-In Only)
-1. User clicks **Check In** on dashboard.
-2. Backend derives `dateKey` from current server UTC time converted to `Asia/Kolkata` (`en-CA` locale yields `YYYY-MM-DD`).
-3. Backend computes `docId = "${uid}_${dateKey}"`.
-4. Firestore `create()` (not `set` overwrite) creates `attendance/{docId}`. If document already exists, Firestore throws `ALREADY_EXISTS`, and API returns `409 Conflict` ("Already checked in today at HH:MM IST").
-5. Real-time `onSnapshot` listener on `attendance` where `dateKey == todayIST` immediately updates the Team Activity and Employee Dashboard across all clients.
+1. User clicks **Check In Now** on the dashboard, Attendance page, or Header quick action.
+2. Client `attendanceService.checkInToday()` validates active status (`status === 'active'`) and profile fields, computes `dateKey` in `Asia/Kolkata` (`YYYY-MM-DD`), and assigns deterministic `docId = "${uid}_${dateKey}"`.
+3. Client writes `attendance/{docId}` with `serverTimestamp()` (`checkedInAt`) and exact 7-field schema (`id`, `uid`, `employeeId`, `employeeName`, `dateKey`, `checkedInAt`, `timezone`). `firestore.rules` verifies `isIstDateKeyForTimestamp(incoming().dateKey, request.time)`, `incoming().checkedInAt == request.time`, and blocks duplicate/non-admin updates (`allow update: if isAdmin()`).
+4. Real-time `onSnapshot` listeners (`TodayAttendanceProvider` and Admin `subscribeToAdminAttendanceByDate`) immediately reflect Checked-In status and IST time, re-subscribing automatically on `00:00 Asia/Kolkata` rollover. *(Optional Express `/api/attendance/check-in` endpoint remains deferred until runtime IAM permissions are provisioned for `firebase-admin`.)*
 
 ### 9.3 Work Session Lifecycle & Conflict Detection
 

@@ -329,7 +329,7 @@ export function EmployeeProfilePage() {
               <EmptyState
                 icon={<CalendarCheck className="h-5 w-5" strokeWidth={1.75} />}
                 title="No attendance records yet"
-                description="Daily check-in tracking will populate this employee's attendance summary once Phase 5 is enabled."
+                description="Daily check-in records for this employee will appear here once they check in."
               />
             ) : (
               <div className="space-y-2.5">
