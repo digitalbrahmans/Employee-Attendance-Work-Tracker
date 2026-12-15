@@ -67,11 +67,11 @@
 
 | Area | Decision |
 | :--- | :--- |
-| **Firestore Collections** | `counters/employeeId`, `users/{uid}`, `websites/{websiteId}`, `attendance/{uid}_{YYYY-MM-DD}`, `workSessions/{sessionId}` |
-| **Attendance Uniqueness** | Deterministic doc ID `${uid}_${dateKey}` created server-side via `POST /api/attendance/check-in` using `FieldValue.serverTimestamp()`. |
-| **Privileged Operations** | Express `/api/*` endpoints with `firebase-admin` handle account creation, `DB###` ID generation/editing, Custom Claims, IST check-in, session start/stop timestamps, and CSV export. |
-| **Real-Time Listeners** | Bounded `onSnapshot` listeners only for active `users`, today's IST `attendance`, and `active` `workSessions`. Historical views use paginated `getDocs` (`limit()` + `startAfter()`). |
-| **Client SDK Config** | Explicit `getFirestore(app, firebaseConfig.firestoreDatabaseId)` loaded from `firebase-applet-config.json`. |
+| **Firestore Collections** | `counters/employeeId`, `employeeIds/{employeeId}`, `users/{uid}`, `websites/{websiteId}`, `attendance/{uid}_{YYYY-MM-DD}`, `workSessions/{sessionId}`, `activityLogs/{logId}`, `settings/{settingId}` |
+| **Attendance Uniqueness** | Deterministic doc ID `${uid}_${dateKey}` created via `Asia/Kolkata` server time / `request.time`. |
+| **Firebase Project & Auth Model** | Active project is **`employee-tracking-system-ff6aa`** (owner & initial `DB001` Admin: `website.digitalbrahmans@gmail.com`, Firestore database: `(default)`), configured via `VITE_FIREBASE_*` Secrets. Because runtime IAM permissions for `firebase-admin` Auth/Firestore management are not granted, Employee Auth accounts are created manually in Firebase Console, and Admin-only Firestore `runTransaction` (`employeeService.ts`) + hardened `firestore.rules` manage `users`, `counters/employeeId`, `employeeIds`, and `activityLogs`. Server `firebase-admin` performs stateless `verifyIdToken()` only. |
+| **Real-Time Listeners** | Bounded `onSnapshot` listeners for active/directory `users`, today's IST `attendance`, and `active` `workSessions`, plus live `users/{uid}` listener in `AuthContext` to enforce immediate client sign-out upon deactivation. |
+| **Client SDK Config** | Explicit `getFirestore(app, firebaseConfig.firestoreDatabaseId)` loaded strictly from `import.meta.env.VITE_FIREBASE_*` (`(default)`). |
 | **Timezone Standard** | All dates, `dateKey` strings, report filters, and UI clocks locked to `Asia/Kolkata`. |
 
 ---
@@ -89,30 +89,52 @@
 ## 6. Project Progress State
 
 ### Completed Work
-- Initial starter repository inspected (`package.json`, `vite.config.ts`, `tsconfig.json`, `index.html`, `metadata.json`, `src/`).
-- All 6 foundational project documentation files created and cross-checked in project root:
-  - `prd.md`
-  - `architecture.md`
-  - `rules.md`
-  - `design.md`
-  - `tasks.md`
-  - `memory.md`
+- Initial starter repository migrated for AI Studio (`bun.lock` removed, `vite.config.ts` and `package.json` configured for port `3000`).
+- All 6 foundational project documentation files present in project root (`prd.md`, `architecture.md`, `rules.md`, `design.md`, `tasks.md`, `memory.md`).
+- **Phase 1 (Project Setup) Completed & Verified:**
+  - Installed `react-router-dom`, `firebase`, `firebase-admin`, `eslint`, `@firebase/eslint-plugin-security-rules`.
+  - Set up `server.ts` (Express + Vite middleware on `0.0.0.0:3000` with `/api/health`, `/api/auth/session`, `/api/admin/status`, and SPA fallback).
+  - Modular `src/` layout established (`assets/`, `components/`, `constants/`, `contexts/`, `firebase/`, `hooks/`, `layouts/`, `pages/`, `services/`, `types/`, `utils/`).
+- **Phase 2 & Phase 3 (Firebase Alignment + Authentication & Authorization) Implemented:**
+  - Migrated active configuration from the historical AI Studio Starter Tier sandbox (`yielding-elf-rcb1c`, preserved only as historical migration context) to the owner's Firebase project **`employee-tracking-system-ff6aa`** (`(default)` Firestore database) via `VITE_FIREBASE_*` environment variables.
+  - Wired client Firebase SDK (`src/firebase/config.ts`, `src/firebase/client.ts` with `testFirestoreConnection()`), structured `handleFirestoreError` (`src/firebase/firestoreErrors.ts`), and `ErrorBoundary`.
+  - Authored `firebase-blueprint.json`, `security_spec.md`, `eslint.config.js`, and hardened `firestore.rules` covering `users`, `counters`, `employeeIds`, `websites`, `attendance`, `workSessions`, `activityLogs`, and `settings` with `website.digitalbrahmans@gmail.com` as initial Admin; linted cleanly with `@firebase/eslint-plugin-security-rules`.
+  - Implemented stateless server Firebase ID Token verification (`server/firebaseAdmin.ts` reading `VITE_FIREBASE_PROJECT_ID` / `GOOGLE_CLOUD_PROJECT`) and Express RBAC middleware (`requireAuth`, `requireAdmin` in `server/middleware/auth.ts`).
+  - Implemented `AuthContext` (`onAuthStateChanged`, `browserLocalPersistence` / `browserSessionPersistence`, verified email check, active profile verification, idempotent `DB001` bootstrap for verified `website.digitalbrahmans@gmail.com`), `LoginPage`, `RequireAuth`, `RequireRole`, `PublicOnlyRoute`, and role-aware `Sidebar`/`Header`.
+- **Phase 4 (Employee Management) Implemented:**
+  - Extended `UserProfile` (`phoneNumber`, optional `designation`) and added `employeeIds/{employeeId}` uniqueness/retirement lock collection in `firebase-blueprint.json`, `security_spec.md`, and `firestore.rules`.
+  - Implemented `src/services/employeeService.ts` with atomic `runTransaction` for `DB001`, `DB002`, ... generation, retired-ID protection, Admin-only edits, activation/deactivation, and `activityLogs` audit entries.
+  - Built Admin-only `EmployeesPage.tsx` (responsive desktop table + mobile cards, search, status filter, sorting, pagination, skeletons, empty/error states), `CreateEmployeeModal.tsx`, `EditEmployeeModal.tsx`, `ToggleEmployeeStatusModal.tsx`, and `EmployeeProfilePage.tsx` (`/employees/:uid`).
+  - Hardened `AuthContext.tsx` with a live `onSnapshot` listener on `users/{uid}` for immediate client sign-out when deactivated and automatic `sendEmailVerification` delivery on first unverified manual login attempt.
 
 ### Pending Work
-- All implementation tasks (`T1.1` through `T12.3` in `tasks.md`) are currently `[ ] Not Started`.
+- **Manual Firebase Console Setup & Live Smoke Testing (`employee-tracking-system-ff6aa`):**
+  1. Publish `firestore.rules` in Firebase Console (`employee-tracking-system-ff6aa` → Firestore Database `(default)` → Rules) after reviewing.
+  2. Verify **Email/Password** sign-in provider is enabled under **Authentication → Sign-in method**.
+  3. Ensure the initial Admin user (`website.digitalbrahmans@gmail.com`) exists in Firebase Console Authentication with `email_verified = true`, then sign in at `/login` to bootstrap `DB001`.
+  4. For each new employee, create their Auth user manually in Firebase Console (`Authentication → Users`) and register their UID in the Admin `Employees` page.
+  5. Complete live end-to-end verification in Firebase Console + browser.
+- Phases 5 through 12 (`T5.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started`.
 
 ---
 
 ## 7. Known Issues, Assumptions & Implementation Notes
 
-1. **Firebase Project Ownership & Admin SDK IAM Requirement (CRITICAL):**
-   - Because this application uses server-side `firebase-admin` (for creating employee accounts, setting Custom Claims, and server-side Firestore transactions), it requires a **user-owned Firebase / Google Cloud project** with billing enabled so the runtime service account can be granted `roles/datastore.user` and `roles/firebaseauth.admin`.
-   - Google-hosted Starter Tier projects created automatically without user billing/IAM ownership do **not** permit server-side Admin SDK Firestore/Auth management. Verify project ownership before Phase 2 implementation.
-2. **Firebase Auth Provider Requirement:**
-   - Default AI Studio Firebase provisioning enables Google Sign-In only; because Admin creates employee accounts with email/password credentials (or Google-linked emails), **Email/Password Sign-In** must be enabled in Firebase Console (with self-signup disabled in app UI and blocked by rules) if email/password login is used. Confirm preferred login method (Email/Password vs Admin-allowlisted Google Sign-In) during Phase 2/3 setup.
-3. **Initial Admin Bootstrap:**
-   - Since public registration is disabled, the very first Admin account must be bootstrapped via a one-time server CLI script or controlled initial admin setup (e.g., seeded/bootstrapped by project owner email) before the Admin can log in and create `DB001`+ employees.
-4. **IST Midnight Rollover:**
+1. **Confirmed Firebase Project & Account Separation:**
+   - **Firebase Project ID:** `employee-tracking-system-ff6aa`
+   - **Firestore Database:** `(default)`
+   - **Firebase Owner & Initial Admin Email:** `website.digitalbrahmans@gmail.com` (`DB001`)
+   - **Google AI Studio Account:** `sagarsaini95416@gmail.com`
+   - **Historical Note:** Prior to configuration migration, the workspace used an AI Studio-provisioned Starter Tier project (`yielding-elf-rcb1c` via `firebase-applet-config.json`). Runtime fallbacks to that project have been removed from client and server code.
+2. **Backend IAM / Admin SDK Limitations:**
+   - The AI Studio runtime service account does not have verified IAM permissions (`roles/datastore.user`, `roles/firebaseauth.admin`) on `employee-tracking-system-ff6aa`.
+   - Server-side `firebase-admin` operations requiring IAM (`createUser`, `updateUser`, `setCustomUserClaims`, `revokeRefreshTokens`, `verifyIdToken(token, true)`, and server-side Firestore R/W) remain disabled; only stateless `verifyIdToken(token)` is active.
+   - Deactivation enforcement relies on Firestore Security Rules (`isActiveUser()`) and the live `onSnapshot` listener in `AuthContext.tsx` (and does not revoke Firebase Auth refresh tokens server-side).
+3. **Firebase Auth Email Verification:**
+   - Manually added users in Firebase Console start with `email_verified: false`. On first valid password login, `AuthContext` triggers `sendEmailVerification(user)` and requires verification before granting Firestore/app access, keeping `firestore.rules` strict (`email_verified == true`).
+4. **Initial Admin Bootstrap:**
+   - First sign-in by verified `website.digitalbrahmans@gmail.com` idempotently provisions `DB001` (`users/{uid}`), `counters/employeeId` (`lastNumber: 1`), and `employeeIds/DB001` atomically without overwriting existing records.
+5. **IST Midnight Rollover:**
    - Real-time `attendance` listeners filter on `dateKey == todayIST`. Frontend hooks must check periodically (e.g., every 60 seconds) whether `getISTDateKey()` has rolled over at `00:00 Asia/Kolkata` and re-subscribe automatically.
 
 ---

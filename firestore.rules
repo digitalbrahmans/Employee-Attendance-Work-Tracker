@@ -1,0 +1,360 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() && request.auth.token.email == 'website.digitalbrahmans@gmail.com';
+    }
+
+    function userExists(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid));
+    }
+
+    function userData(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data;
+    }
+
+    function isActiveUser() {
+      return isSignedIn()
+        && userExists(request.auth.uid)
+        && userData(request.auth.uid).status == 'active';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isActiveUser()
+        && userData(request.auth.uid).role == 'admin'
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'employeeId', 'name', 'email', 'role', 'designation', 'status', 'createdAt', 'updatedAt', 'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'employeeId', 'name', 'email', 'role', 'designation', 'status', 'createdAt', 'updatedAt', 'createdBy', 'phoneNumber'
+        ])
+        && isValidId(data.uid)
+        && isValidString(data.employeeId, 5, 16)
+        && data.employeeId.matches('^DB[0-9]{3,}$')
+        && isValidString(data.name, 2, 100)
+        && isValidString(data.email, 5, 254)
+        && data.role in ['admin', 'employee']
+        && isValidString(data.designation, 0, 80)
+        && (!('phoneNumber' in data) || isValidString(data.phoneNumber, 0, 30))
+        && data.status in ['active', 'inactive']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidId(data.createdBy);
+    }
+
+    function isValidCounter(data) {
+      return data.keys().hasAll(['lastNumber', 'updatedAt'])
+        && data.keys().hasOnly(['lastNumber', 'updatedAt'])
+        && data.lastNumber is int
+        && data.lastNumber >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmployeeIdLock(data) {
+      return data.keys().hasAll(['employeeId', 'uid', 'active', 'assignedAt', 'updatedAt'])
+        && data.keys().hasOnly(['employeeId', 'uid', 'active', 'assignedAt', 'updatedAt'])
+        && isValidString(data.employeeId, 5, 16)
+        && data.employeeId.matches('^DB[0-9]{3,}$')
+        && isValidId(data.uid)
+        && data.active is bool
+        && data.assignedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWebsite(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'url', 'clientName', 'status', 'createdAt', 'updatedAt', 'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'url', 'clientName', 'status', 'createdAt', 'updatedAt', 'createdBy'
+        ])
+        && isValidId(data.id)
+        && isValidString(data.name, 2, 120)
+        && isValidString(data.url, 0, 500)
+        && isValidString(data.clientName, 0, 100)
+        && data.status in ['active', 'maintenance', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidId(data.createdBy);
+    }
+
+    function isValidAttendanceRecord(data) {
+      return data.keys().hasAll([
+          'id', 'uid', 'employeeId', 'employeeName', 'dateKey', 'checkedInAt', 'timezone'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'employeeId', 'employeeName', 'dateKey', 'checkedInAt', 'timezone'
+        ])
+        && isValidString(data.id, 1, 160)
+        && isValidId(data.uid)
+        && isValidString(data.employeeId, 5, 16)
+        && data.employeeId.matches('^DB[0-9]{3,}$')
+        && isValidString(data.employeeName, 2, 100)
+        && isValidString(data.dateKey, 10, 10)
+        && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.checkedInAt is timestamp
+        && data.timezone == 'Asia/Kolkata';
+    }
+
+    function isValidWorkSession(data) {
+      return data.keys().hasAll([
+          'id', 'uid', 'employeeId', 'employeeName', 'websiteId', 'websiteName',
+          'description', 'status', 'dateKey', 'startedAt', 'endedAt', 'durationSeconds', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'employeeId', 'employeeName', 'websiteId', 'websiteName',
+          'description', 'status', 'dateKey', 'startedAt', 'endedAt', 'durationSeconds', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.uid)
+        && isValidString(data.employeeId, 5, 16)
+        && data.employeeId.matches('^DB[0-9]{3,}$')
+        && isValidString(data.employeeName, 2, 100)
+        && isValidId(data.websiteId)
+        && isValidString(data.websiteName, 2, 120)
+        && isValidString(data.description, 3, 500)
+        && data.status in ['active', 'completed']
+        && isValidString(data.dateKey, 10, 10)
+        && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.startedAt is timestamp
+        && (data.endedAt == null || data.endedAt is timestamp)
+        && data.durationSeconds is int
+        && data.durationSeconds >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll([
+          'id', 'actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'details', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'details', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.actorUid)
+        && isValidString(data.actorEmail, 5, 254)
+        && isValidString(data.action, 2, 100)
+        && isValidString(data.targetType, 2, 64)
+        && isValidId(data.targetId)
+        && isValidString(data.details, 0, 500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorkspaceSetting(data) {
+      return data.keys().hasAll([
+          'id', 'companyName', 'timezone', 'employeeIdPrefix', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'id', 'companyName', 'timezone', 'employeeIdPrefix', 'updatedAt', 'updatedBy'
+        ])
+        && isValidId(data.id)
+        && isValidString(data.companyName, 2, 100)
+        && data.timezone == 'Asia/Kolkata'
+        && data.employeeIdPrefix == 'DB'
+        && data.updatedAt is timestamp
+        && isValidId(data.updatedBy);
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isAdmin()
+        && isValidId(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == uid
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'employee' || (isBootstrappedAdmin() && request.auth.uid == uid && incoming().role == 'admin'));
+      allow update: if isAdmin()
+        && isValidId(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdBy == existing().createdBy
+        && incoming().role == existing().role
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /counters/{counterId} {
+      allow get: if isAdmin();
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(counterId)
+        && counterId == 'employeeId'
+        && isValidCounter(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(counterId)
+        && counterId == 'employeeId'
+        && isValidCounter(incoming())
+        && incoming().lastNumber >= existing().lastNumber
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /employeeIds/{employeeId} {
+      allow get: if isAdmin();
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(employeeId)
+        && employeeId.matches('^DB[0-9]{3,}$')
+        && isValidEmployeeIdLock(incoming())
+        && incoming().employeeId == employeeId
+        && incoming().assignedAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(employeeId)
+        && employeeId.matches('^DB[0-9]{3,}$')
+        && isValidEmployeeIdLock(incoming())
+        && incoming().employeeId == existing().employeeId
+        && incoming().uid == existing().uid
+        && incoming().assignedAt == existing().assignedAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /websites/{websiteId} {
+      allow get: if isAdmin() || isActiveUser();
+      allow list: if isAdmin() || (isActiveUser() && resource.data.status in ['active', 'maintenance', 'archived']);
+      allow create: if isAdmin()
+        && isValidId(websiteId)
+        && isValidWebsite(incoming())
+        && incoming().id == websiteId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(websiteId)
+        && isValidWebsite(incoming())
+        && incoming().id == existing().id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /attendance/{attendanceId} {
+      allow get: if isAdmin() || (isActiveUser() && existing().uid == request.auth.uid);
+      allow list: if isAdmin() || (isActiveUser() && resource.data.uid == request.auth.uid);
+      allow create: if isActiveUser()
+        && isValidId(attendanceId)
+        && isValidAttendanceRecord(incoming())
+        && attendanceId == (request.auth.uid + '_' + incoming().dateKey)
+        && incoming().id == attendanceId
+        && incoming().uid == request.auth.uid
+        && incoming().checkedInAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(attendanceId)
+        && isValidAttendanceRecord(incoming())
+        && incoming().id == existing().id
+        && incoming().uid == existing().uid
+        && incoming().dateKey == existing().dateKey;
+      allow delete: if false;
+    }
+
+    match /workSessions/{sessionId} {
+      allow get: if isAdmin() || (isActiveUser() && (existing().uid == request.auth.uid || existing().status == 'active'));
+      allow list: if isAdmin() || (isActiveUser() && (resource.data.uid == request.auth.uid || resource.data.status == 'active'));
+      allow create: if (isAdmin() || (isActiveUser() && incoming().uid == request.auth.uid))
+        && isValidId(sessionId)
+        && isValidWorkSession(incoming())
+        && incoming().id == sessionId
+        && incoming().status == 'active'
+        && incoming().endedAt == null
+        && incoming().durationSeconds == 0
+        && incoming().startedAt == request.time
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/websites/$(incoming().websiteId));
+      allow update: if isValidId(sessionId)
+        && isValidWorkSession(incoming())
+        && (
+          (isAdmin()
+            && incoming().id == existing().id
+            && incoming().uid == existing().uid
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time)
+          || (isActiveUser()
+            && existing().uid == request.auth.uid
+            && existing().status == 'active'
+            && incoming().id == existing().id
+            && incoming().uid == existing().uid
+            && incoming().websiteId == existing().websiteId
+            && incoming().startedAt == existing().startedAt
+            && incoming().createdAt == existing().createdAt
+            && incoming().status == 'completed'
+            && incoming().endedAt == request.time
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'endedAt', 'durationSeconds', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    match /activityLogs/{logId} {
+      allow get: if isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidActivityLog(incoming())
+        && incoming().id == logId
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /settings/{settingId} {
+      allow get: if isAdmin() || isActiveUser();
+      allow list: if isAdmin() || (isActiveUser() && resource.data.timezone == 'Asia/Kolkata');
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && isValidWorkspaceSetting(incoming())
+        && incoming().id == settingId
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && isValidWorkspaceSetting(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,413 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Digital Brahmans employee or admin account profile.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Authentication user UID."
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 16,
+          "pattern": "^DB\\d{3,}$",
+          "description": "Unique sequential DB-prefixed employee identifier."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Full name of the employee or admin."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254,
+          "description": "Lowercase company email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "employee"],
+          "description": "Authorization role."
+        },
+        "designation": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Optional job title or studio role."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30,
+          "description": "Optional contact phone number."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"],
+          "description": "Account activation status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the Admin who provisioned the account."
+        }
+      },
+      "required": ["uid", "employeeId", "name", "email", "role", "designation", "status", "createdAt", "updatedAt", "createdBy"]
+    },
+    "EmployeeCounter": {
+      "title": "EmployeeCounter",
+      "description": "Admin-only monotonic counter for generating DB-prefixed employee IDs.",
+      "type": "object",
+      "properties": {
+        "lastNumber": {
+          "type": "number",
+          "description": "Last allocated sequential employee number."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": ["lastNumber", "updatedAt"]
+    },
+    "EmployeeIdLock": {
+      "title": "EmployeeIdLock",
+      "description": "Atomic reservation document preventing duplicate or reused DB### Employee IDs.",
+      "type": "object",
+      "properties": {
+        "employeeId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 16,
+          "pattern": "^DB\\d{3,}$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "assignedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["employeeId", "uid", "active", "assignedAt", "updatedAt"]
+    },
+    "Website": {
+      "title": "Website",
+      "description": "Client website or project tracked by the agency.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "clientName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "maintenance", "archived"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": ["id", "name", "url", "clientName", "status", "createdAt", "updatedAt", "createdBy"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily check-in record in Asia/Kolkata timezone.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 16,
+          "pattern": "^DB\\d{3,}$"
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "checkedInAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "timezone": {
+          "type": "string",
+          "enum": ["Asia/Kolkata"]
+        }
+      },
+      "required": ["id", "uid", "employeeId", "employeeName", "dateKey", "checkedInAt", "timezone"]
+    },
+    "WorkSession": {
+      "title": "WorkSession",
+      "description": "Concurrent website work session with independent start/stop lifecycle.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 16,
+          "pattern": "^DB\\d{3,}$"
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "websiteId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "websiteName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed"]
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "employeeId",
+        "employeeName",
+        "websiteId",
+        "websiteName",
+        "description",
+        "status",
+        "dateKey",
+        "startedAt",
+        "endedAt",
+        "durationSeconds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable operational audit log for admin actions.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "actorEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254
+        },
+        "action": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "targetType": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "actorUid", "actorEmail", "action", "targetType", "targetId", "details", "createdAt"]
+    },
+    "WorkspaceSetting": {
+      "title": "WorkspaceSetting",
+      "description": "Global Digital Brahmans workspace settings document.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "timezone": {
+          "type": "string",
+          "enum": ["Asia/Kolkata"]
+        },
+        "employeeIdPrefix": {
+          "type": "string",
+          "enum": ["DB"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": ["id", "companyName", "timezone", "employeeIdPrefix", "updatedAt", "updatedBy"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Canonical employee and admin user profiles indexed by Firebase Auth UID."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/EmployeeCounter" },
+      "description": "Admin-only counters for atomic DB### Employee ID generation."
+    },
+    "/employeeIds/{employeeId}": {
+      "schema": { "$ref": "#/entities/EmployeeIdLock" },
+      "description": "Admin-only uniqueness reservation documents preventing duplicate or reused Employee IDs."
+    },
+    "/websites/{websiteId}": {
+      "schema": { "$ref": "#/entities/Website" },
+      "description": "Client websites managed by Admin and tracked by employees."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Immutable daily check-in records keyed by {uid}_{YYYY-MM-DD}."
+    },
+    "/workSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/WorkSession" },
+      "description": "Active and completed client website work sessions."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Admin audit trail for operational events."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSetting" },
+      "description": "Workspace configuration documents."
+    }
+  }
+}

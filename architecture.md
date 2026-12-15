@@ -71,7 +71,7 @@ flowchart TB
 ## 4. Frontend Architecture
 
 ### 4.1 Directory Structure
-- `src/lib/firebase.ts` — Initializes Firebase App, `getAuth(app)`, and `getFirestore(app, firebaseConfig.firestoreDatabaseId)` from `firebase-applet-config.json`, plus startup `testConnection()`.
+- `src/firebase/` (`config.ts`, `client.ts`, `firestoreErrors.ts`) — Initializes Firebase App, `getAuth(app)`, and `getFirestore(app, firebaseConfig.firestoreDatabaseId)` strictly from `import.meta.env.VITE_FIREBASE_*` (`employee-tracking-system-ff6aa`, `(default)` database), plus startup `testConnection()`.
 - `src/lib/timezone.ts` — `Asia/Kolkata` (`IST`) date key (`YYYY-MM-DD`), time display (`hh:mm A IST`), and duration formatter (`HH:MM:SS`).
 - `src/lib/firestoreErrors.ts` — Structured `OperationType`, `FirestoreErrorInfo`, and `handleFirestoreError()` helper.
 - `src/types/` — Shared TypeScript interfaces (`UserProfile`, `Website`, `AttendanceRecord`, `WorkSession`, `ConflictInfo`, `ApiResponse`).
@@ -94,8 +94,8 @@ No Firestore `onSnapshot` listener or authenticated API call runs until `AuthCon
 - API routes are mounted under `/api/*` before the SPA fallback.
 
 ### 5.2 Firebase Admin SDK Initialization & Project Ownership Note
-- Uses `firebase-admin/app`, `firebase-admin/auth`, and `firebase-admin/firestore` with Application Default Credentials (`initializeApp({ projectId })`) and explicit `getFirestore(app, firestoreDatabaseId)` when `firestoreDatabaseId` is set and not `(default)`.
-- **Important Infrastructure Constraint:** In AI Studio, server-side `firebase-admin` operations that access Firestore or manage Auth users (`createUser`, `setCustomUserClaims`, server Firestore writes) require a **user-owned Firebase/Google Cloud project** (with billing enabled and appropriate IAM roles `roles/datastore.user` and `roles/firebaseauth.admin` granted to the runtime service account). Google-hosted Starter Tier projects do not allow Admin SDK IAM grants; see `memory.md` and `tasks.md` for provisioning verification steps.
+- Uses `firebase-admin/app` and `firebase-admin/auth` (`verifyIdToken`) with `projectId` resolved from `VITE_FIREBASE_PROJECT_ID` or `GOOGLE_CLOUD_PROJECT` (`employee-tracking-system-ff6aa`) and database ID `(default)`.
+- **Important Infrastructure Constraint:** Server-side `firebase-admin` operations requiring IAM (`createUser`, `setCustomUserClaims`, server Firestore writes, `verifyIdToken(..., true)`) remain disabled unless runtime IAM permissions are explicitly verified. Stateless `verifyIdToken(token)` operates without IAM permissions.
 - Never store or commit service account JSON key files.
 
 ### 5.3 Authentication & Authorization Middleware
@@ -138,11 +138,16 @@ sequenceDiagram
 ## 7. Firestore Database Structure & Schemas
 
 ### 7.1 Collections Overview
-1. `counters/employeeId` (singleton counter document)
-2. `users/{uid}`
-3. `websites/{websiteId}`
-4. `attendance/{uid}_{YYYY-MM-DD}`
-5. `workSessions/{sessionId}`
+1. `counters/employeeId` (singleton monotonic counter document, Admin-only in `firestore.rules`)
+2. `employeeIds/{employeeId}` (atomic uniqueness & retired-ID lock documents, Admin-only in `firestore.rules`)
+3. `users/{uid}` (canonical employee and admin profiles)
+4. `websites/{websiteId}` (client websites registry)
+5. `attendance/{uid}_{YYYY-MM-DD}` (daily IST check-ins)
+6. `workSessions/{sessionId}` (concurrent website work sessions)
+7. `activityLogs/{logId}` (immutable Admin audit trail)
+8. `settings/{settingId}` (workspace configuration)
+
+> **Security Rules & Auth Note:** Client `firestore.rules` enforce verified-email checks (`request.auth.token.email_verified == true`) and verify roles directly against `users/{uid}` (plus the verified initial Admin email `website.digitalbrahmans@gmail.com`). Active project is `employee-tracking-system-ff6aa` using the `(default)` Firestore database. Employee Auth accounts are created in Firebase Console and registered via Admin-only Firestore `runTransaction` over `counters/employeeId`, `employeeIds/{employeeId}`, `users/{uid}`, and `activityLogs`. Server-side `verifyIdToken` operates statelessly without requiring project IAM.
 
 ### 7.2 Collection Schemas
 
@@ -159,8 +164,9 @@ sequenceDiagram
 | `employeeId` | `string` | Unique, matches `^DB\d{3,}$` (e.g., `DB001`). Admin-editable only. |
 | `name` | `string` | Full name (2–100 chars). |
 | `email` | `string` | Lowercase company email, unique. |
+| `phoneNumber` | `string` | Optional contact phone number (0–30 chars). |
 | `role` | `'admin' \| 'employee'` | Authorization role. |
-| `designation` | `string` | Job title (e.g., `Frontend Developer`, `Agency Manager`), max 80 chars. |
+| `designation` | `string` | Optional job title (0–80 chars). |
 | `status` | `'active' \| 'inactive'` | Inactive users cannot log in or read/write data. |
 | `createdAt` | `Timestamp` | Server timestamp. |
 | `updatedAt` | `Timestamp` | Server timestamp. |
@@ -311,7 +317,7 @@ To stay well within Firestore read/update limits while delivering instant live u
 - **Environment Variables (`.env.example`):**
   - `APP_URL`: Hosted application URL.
   - `PORT`: `3000` (default).
-  - `GOOGLE_CLOUD_PROJECT` / `firebase-applet-config.json`: Project and `firestoreDatabaseId` configuration (no hardcoded secrets).
+  - `VITE_FIREBASE_*` / `GOOGLE_CLOUD_PROJECT`: Firebase project (`employee-tracking-system-ff6aa`) and `(default)` Firestore database configuration via AI Studio Secrets (no hardcoded secrets).
 
 ---
 

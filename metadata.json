@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "Digital Brahmans - Employee Attendance & Work Tracker",
+  "description": "Internal web application for daily employee attendance check-ins and real-time client website work session tracking.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

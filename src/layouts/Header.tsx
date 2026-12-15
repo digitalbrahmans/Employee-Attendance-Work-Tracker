@@ -1,0 +1,96 @@
+import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { LogOut, Menu } from 'lucide-react';
+import { Button, EmployeeIdChip } from '@/src/components/ui';
+import { ROUTE_TITLES } from '@/src/constants/navigation';
+import { ROUTES } from '@/src/constants/routes';
+import { useAuth } from '@/src/contexts/AuthContext';
+import { useToast } from '@/src/contexts/ToastContext';
+import { useIstClock } from '@/src/hooks/useIstClock';
+
+interface HeaderProps {
+  onOpenMobileMenu: () => void;
+}
+
+export function Header({ onOpenMobileMenu }: HeaderProps) {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { profile, logout } = useAuth();
+  const { showToast } = useToast();
+  const { headerClock } = useIstClock();
+  const [signingOut, setSigningOut] = useState(false);
+
+  const routeInfo =
+    ROUTE_TITLES[pathname] ??
+    (pathname.startsWith(`${ROUTES.employees}/`)
+      ? {
+          title: 'Employee Profile',
+          subtitle: 'Employee identity, status, and activity summary',
+        }
+      : {
+          title: 'Digital Brahmans',
+          subtitle: 'Employee Attendance & Work Tracker',
+        });
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await logout();
+      showToast({
+        variant: 'info',
+        title: 'Signed out',
+        description: 'You have been securely logged out.',
+      });
+      navigate(ROUTES.login, { replace: true });
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  return (
+    <header className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6">
+      <div className="flex min-w-0 items-center gap-3">
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 lg:hidden"
+          aria-label="Open navigation menu"
+        >
+          <Menu className="h-5 w-5" strokeWidth={1.75} />
+        </button>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-slate-900 sm:text-base">
+            {routeInfo.title}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-3 sm:gap-4">
+        <div
+          className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs font-medium text-slate-700 tabular-nums md:flex"
+          title="Standard workspace timezone: Asia/Kolkata"
+        >
+          <span>{headerClock}</span>
+        </div>
+
+        {profile ? (
+          <div className="flex items-center gap-2.5">
+            <div className="hidden items-center gap-2 sm:flex">
+              <span className="text-sm font-medium text-slate-700">{profile.name}</span>
+              <EmployeeIdChip employeeId={profile.employeeId} />
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              isLoading={signingOut}
+              onClick={() => void handleSignOut()}
+              leftIcon={<LogOut className="h-3.5 w-3.5" />}
+            >
+              Sign Out
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    </header>
+  );
+}

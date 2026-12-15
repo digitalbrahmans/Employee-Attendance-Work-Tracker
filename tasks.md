@@ -13,10 +13,10 @@
 
 | Phase | Milestone Name | Total Tasks | Completed | In Progress | Blocked | Not Started | Progress |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Phase 1** | Project Setup | 4 | 0 | 0 | 0 | 4 | 0% |
-| **Phase 2** | Firebase Setup | 4 | 0 | 0 | 0 | 4 | 0% |
-| **Phase 3** | Authentication & Authorization | 5 | 0 | 0 | 0 | 5 | 0% |
-| **Phase 4** | Employee Management | 5 | 0 | 0 | 0 | 5 | 0% |
+| **Phase 1** | Project Setup | 4 | 4 | 0 | 0 | 0 | 100% |
+| **Phase 2** | Firebase Setup | 4 | 2 | 2 | 0 | 0 | 50% |
+| **Phase 3** | Authentication & Authorization | 5 | 4 | 1 | 0 | 0 | 80% |
+| **Phase 4** | Employee Management | 5 | 2 | 2 | 1 | 0 | 40% |
 | **Phase 5** | Attendance System | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 6** | Website Management | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 7** | Work Tracking | 6 | 0 | 0 | 0 | 6 | 0% |
@@ -25,81 +25,81 @@
 | **Phase 10** | UI Polish & Responsive Design | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 11** | Security Testing | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 12** | Deployment | 3 | 0 | 0 | 0 | 3 | 0% |
-| **Total** | **All Phases** | **51** | **0** | **0** | **0** | **51** | **0%** |
+| **Total** | **All Phases** | **51** | **12** | **5** | **1** | **33** | **24%** |
 
 ---
 
 ## Phase 1: Project Setup
 
-- **T1.1** — Install required packages (`firebase`, `firebase-admin`, plus any dev/lint tools like `@firebase/eslint-plugin-security-rules`) and configure `package.json` scripts (`dev`, `build`, `start`, `lint`).
-  - **Priority:** P0 | **Dependencies:** None | **Status:** `[ ]` Not Started
+- **T1.1** — Install required packages (`firebase`, `react-router-dom`, `firebase-admin`, `eslint`, `@firebase/eslint-plugin-security-rules`) and configure `package.json` scripts (`dev`, `build`, `start`, `lint`, `lint:rules`).
+  - **Priority:** P0 | **Dependencies:** None | **Status:** `[x]` Completed
   - **Acceptance Criteria:** Dependencies install cleanly; `npm run lint` and `npm run build` succeed without errors.
 - **T1.2** — Set up Express + Vite full-stack entry point (`server.ts`) on port `3000` with `/api/health` endpoint and SPA fallback.
-  - **Priority:** P0 | **Dependencies:** T1.1 | **Status:** `[ ]` Not Started
+  - **Priority:** P0 | **Dependencies:** T1.1 | **Status:** `[x]` Completed
   - **Acceptance Criteria:** `GET /api/health` returns `{ status: "ok", timezone: "Asia/Kolkata" }` and React app renders at `/`.
 - **T1.3** — Configure HTML metadata (`index.html`, `metadata.json`), Tailwind CSS typography (`Inter` & `JetBrains Mono`), and base design tokens (`src/index.css`).
-  - **Priority:** P1 | **Dependencies:** T1.1 | **Status:** `[ ]` Not Started
+  - **Priority:** P1 | **Dependencies:** T1.1 | **Status:** `[x]` Completed
   - **Acceptance Criteria:** Page title, OpenGraph tags, and fonts match Digital Brahmans branding in `design.md`.
-- **T1.4** — Implement shared TypeScript domain types (`src/types/`) and `Asia/Kolkata` timezone utility helpers (`src/lib/timezone.ts`, `server/utils/timezone.ts`).
-  - **Priority:** P0 | **Dependencies:** T1.1 | **Status:** `[ ]` Not Started
+- **T1.4** — Implement shared TypeScript domain types (`src/types/index.ts`) and `Asia/Kolkata` timezone utility helpers (`src/utils/timezone.ts`, `server/utils/timezone.ts`).
+  - **Priority:** P0 | **Dependencies:** T1.1 | **Status:** `[x]` Completed
   - **Acceptance Criteria:** `getISTDateKey()`, `formatISTTime()`, and `formatDuration()` return accurate `Asia/Kolkata` values independent of host OS timezone.
 
 ---
 
 ## Phase 2: Firebase Setup
 
-- **T2.1** — Provision Firebase Authentication and Cloud Firestore (confirm user-owned GCP/Firebase project + IAM permissions if using `firebase-admin` on server) and verify `firebase-applet-config.json`.
-  - **Priority:** P0 | **Dependencies:** T1.2 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** `firebase-applet-config.json` contains valid project and `firestoreDatabaseId`; Email/Password auth provider is enabled; public signup is disabled in app UI.
-- **T2.2** — Create `firebase-blueprint.json` defining entities (`UserProfile`, `Website`, `AttendanceRecord`, `WorkSession`, `EmployeeCounter`) and collection paths.
-  - **Priority:** P0 | **Dependencies:** T2.1 | **Status:** `[ ]` Not Started
+- **T2.1** — Configure Firebase Authentication and Cloud Firestore (`employee-tracking-system-ff6aa`, `(default)` database) strictly via `VITE_FIREBASE_*` environment variables.
+  - **Priority:** P0 | **Dependencies:** T1.2 | **Status:** `[~]` In Progress (Client & server aligned to `employee-tracking-system-ff6aa` and `(default)` database; awaiting live Firebase Console Email/Password check & rules publish)
+  - **Acceptance Criteria:** Client `VITE_FIREBASE_*` and server `firebaseAdmin.ts` both target `employee-tracking-system-ff6aa`; public signup is disabled in app UI.
+- **T2.2** — Create `firebase-blueprint.json` defining entities (`UserProfile`, `Website`, `AttendanceRecord`, `WorkSession`, `EmployeeCounter`, `EmployeeIdLock`, `ActivityLog`, `WorkspaceSetting`) and collection paths.
+  - **Priority:** P0 | **Dependencies:** T2.1 | **Status:** `[x]` Completed
   - **Acceptance Criteria:** All fields, maxLengths, enums, and regex patterns (`^DB\d{3,}$`) match `architecture.md`.
-- **T2.3** — Initialize Client Firebase SDK (`src/lib/firebase.ts`) with explicit `firestoreDatabaseId`, `testConnection()`, and structured `handleFirestoreError()` (`src/lib/firestoreErrors.ts`), plus Server Firebase Admin SDK singleton (`server/firebaseAdmin.ts`).
-  - **Priority:** P0 | **Dependencies:** T2.1 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Client connects to Firestore without `client is offline` errors; server `firebase-admin` verifies ID tokens and accesses the exact `firestoreDatabaseId`.
-- **T2.4** — Author, lint (`@firebase/eslint-plugin-security-rules`), and deploy initial `firestore.rules` and composite indexes.
-  - **Priority:** P0 | **Dependencies:** T2.2, T2.3 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Zero ESLint security rule errors; rules deployed cleanly to Firebase project.
+- **T2.3** — Initialize Client Firebase SDK (`src/firebase/client.ts`) with explicit `(default)` `firestoreDatabaseId`, `testFirestoreConnection()`, and structured `handleFirestoreError()` (`src/firebase/firestoreErrors.ts`), plus Server Firebase Admin token verifier (`server/firebaseAdmin.ts`).
+  - **Priority:** P0 | **Dependencies:** T2.1 | **Status:** `[x]` Completed
+  - **Acceptance Criteria:** Client connects to `employee-tracking-system-ff6aa` `(default)` Firestore; server `firebase-admin` verifies ID tokens against `employee-tracking-system-ff6aa`.
+- **T2.4** — Author, lint (`@firebase/eslint-plugin-security-rules`), and prepare `firestore.rules` with `website.digitalbrahmans@gmail.com` as initial Admin.
+  - **Priority:** P0 | **Dependencies:** T2.2, T2.3 | **Status:** `[~]` In Progress (ESLint clean; awaiting manual review & deployment to `employee-tracking-system-ff6aa` in Firebase Console)
+  - **Acceptance Criteria:** Zero ESLint security rule errors; rules published to `employee-tracking-system-ff6aa`.
 
 ---
 
 ## Phase 3: Authentication & Authorization
 
-- **T3.1** — Implement `AuthContext` (`src/contexts/AuthContext.tsx`) with `onAuthStateChanged`, profile loading from `users/{uid}`, `authReady` gate, and inactive-user auto sign-out.
-  - **Priority:** P0 | **Dependencies:** T2.3 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** App waits for `authReady` before attaching listeners; inactive accounts are blocked with clear messaging.
-- **T3.2** — Build `LoginPage.tsx` with clean email/password sign-in form and **zero** public registration/sign-up options.
-  - **Priority:** P0 | **Dependencies:** T3.1, T1.3 | **Status:** `[ ]` Not Started
+- **T3.1** — Implement `AuthContext` (`src/contexts/AuthContext.tsx`) with `onAuthStateChanged`, profile loading from `users/{uid}`, `authReady` gate, verified-email check, and inactive-user auto sign-out.
+  - **Priority:** P0 | **Dependencies:** T2.3 | **Status:** `[x]` Completed
+  - **Acceptance Criteria:** App waits for `authReady` before rendering protected views; inactive or unverified accounts are blocked with clear messaging.
+- **T3.2** — Build `LoginPage.tsx` with clean email/password sign-in form, show/hide password, persistence toggle, and **zero** public registration/sign-up options.
+  - **Priority:** P0 | **Dependencies:** T3.1, T1.3 | **Status:** `[x]` Completed
   - **Acceptance Criteria:** Valid credentials authenticate and route by role (`admin` vs `employee`); invalid credentials show clean inline error; no signup UI exists.
-- **T3.3** — Implement Express authentication & RBAC middleware (`server/middleware/auth.ts`: `requireAuth`, `requireAdmin`) verifying Firebase ID tokens and active Firestore status.
-  - **Priority:** P0 | **Dependencies:** T2.3 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Unauthenticated calls return `401`; non-admin calls to admin endpoints return `403`; inactive users return `403`.
-- **T3.4** — Implement frontend route guards (`RequireAuth`, `RequireRole`) and responsive application shell (`AppShell.tsx`, `Sidebar.tsx`, `Header.tsx`).
-  - **Priority:** P0 | **Dependencies:** T3.1, T3.2 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Employees cannot navigate to `/admin/*` views; sidebar shows role-appropriate navigation items.
-- **T3.5** — Provide secure initial Admin bootstrap procedure (script or one-time CLI setup documented for creating the first Admin account with `DB001` or `DB000` / initial admin role).
-  - **Priority:** P0 | **Dependencies:** T3.3 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** First Admin account can log in with `role: 'admin'` and manage the workspace.
+- **T3.3** — Implement Express authentication & RBAC middleware (`server/middleware/auth.ts`: `requireAuth`, `requireAdmin`) verifying Firebase ID tokens and email verification.
+  - **Priority:** P0 | **Dependencies:** T2.3 | **Status:** `[x]` Completed
+  - **Acceptance Criteria:** Unauthenticated calls return `401`; non-admin calls to admin endpoints return `403`.
+- **T3.4** — Implement frontend route guards (`RequireAuth`, `RequireRole`, `PublicOnlyRoute`) and role-aware responsive application shell (`AppShell.tsx`, `Sidebar.tsx`, `Header.tsx`).
+  - **Priority:** P0 | **Dependencies:** T3.1, T3.2 | **Status:** `[x]` Completed
+  - **Acceptance Criteria:** Employees cannot navigate to Admin routes; sidebar shows role-appropriate navigation items.
+- **T3.5** — Provide secure initial Admin bootstrap procedure (idempotent `DB001` admin profile creation on verified `website.digitalbrahmans@gmail.com` sign-in, guarded by `firestore.rules`).
+  - **Priority:** P0 | **Dependencies:** T3.3 | **Status:** `[~]` In Progress (Code and Firestore rules aligned to `website.digitalbrahmans@gmail.com`; awaiting live Admin login smoke test after rules deployment)
+  - **Acceptance Criteria:** First Admin account (`website.digitalbrahmans@gmail.com`) can log in with `role: 'admin'` and manage the workspace.
 
 ---
 
-## Phase 4: Employee Management
+## Phase 4: Employee Management (Client SDK + Rules Adaptation)
 
-- **T4.1** — Build backend `POST /api/admin/employees` endpoint with Firestore transaction generating atomic sequential `DB001`, `DB002`, ... IDs, creating Firebase Auth user, setting Custom Claims, and writing `users/{uid}`.
-  - **Priority:** P0 | **Dependencies:** T3.3 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Sequential `DB###` IDs never collide even under concurrent requests; Auth user rollback executes if Firestore write fails.
-- **T4.2** — Build backend `PATCH /api/admin/employees/:uid` endpoint enabling Admin to edit name, designation, role, status, and Employee ID (enforcing `^DB\d{3,}$` and uniqueness).
-  - **Priority:** P0 | **Dependencies:** T4.1 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Duplicate or malformed Employee IDs return `400`/`409`; updating `role` updates both Custom Claims and `users/{uid}`.
-- **T4.3** — Build backend `POST /api/admin/employees/:uid/reset-password` endpoint for Admin password resets.
-  - **Priority:** P1 | **Dependencies:** T4.1 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Admin can update an employee's password without exposing credentials in frontend code.
-- **T4.4** — Build Admin `EmployeesPage.tsx` with directory table, search/status filters, Create Employee modal, Edit Employee modal (including Employee ID edit), and Activate/Deactivate controls.
-  - **Priority:** P0 | **Dependencies:** T4.1, T4.2, T3.4 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Newly created employees immediately appear with their generated `DB###` ID and can sign in.
-- **T4.5** — Enforce in `firestore.rules` and UI that Employees cannot modify their own `role`, `employeeId`, or `status`.
-  - **Priority:** P0 | **Dependencies:** T2.4, T4.4 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Direct client Firestore updates to `users/{uid}` by non-admins are rejected by security rules.
+- **T4.1** — Implement atomic sequential `DB001`, `DB002`, ... ID generation and employee profile creation (`createEmployeeProfile` in `src/services/employeeService.ts`) using Firestore `runTransaction` over `counters/employeeId`, `employeeIds/{employeeId}`, `users/{uid}`, and `activityLogs` (Admin creates Auth user manually in Firebase Console and registers UID in app).
+  - **Priority:** P0 | **Dependencies:** T3.3 | **Status:** `[~]` In Progress (Implemented & build/rules-lint verified; awaiting live Firebase Console Admin + employee account smoke test)
+  - **Acceptance Criteria:** Sequential `DB###` IDs never collide or reuse retired IDs; Admin remains logged in; non-admins are blocked by `firestore.rules`.
+- **T4.2** — Implement `updateEmployeeProfile` and `updateEmployeeAccountStatus` (`src/services/employeeService.ts`) enabling Admin to edit name, email, phone number, designation, status, and Employee ID (enforcing `^DB\d{3,}$`, uniqueness, and retired-ID protection).
+  - **Priority:** P0 | **Dependencies:** T4.1 | **Status:** `[~]` In Progress (Implemented & build/rules-lint verified; awaiting live Firebase smoke test)
+  - **Acceptance Criteria:** Duplicate/retired or malformed Employee IDs are rejected; deactivation blocks future sign-in, active sessions, and Firestore reads/writes while preserving historical records.
+- **T4.3** — Backend Admin SDK password reset / Auth email sync (`POST /api/admin/employees/:uid/reset-password` and `auth.updateUser`).
+  - **Priority:** P1 | **Dependencies:** T4.1 | **Status:** `[!]` Blocked / Deferred (Requires verified runtime IAM permissions for `firebase-admin`; manage Auth passwords/emails in Firebase Console)
+  - **Acceptance Criteria:** Deferred unless runtime IAM permissions are granted.
+- **T4.4** — Build Admin `EmployeesPage.tsx`, `EmployeeProfilePage.tsx` (`/employees/:uid`), and modals (`CreateEmployeeModal.tsx`, `EditEmployeeModal.tsx`, `ToggleEmployeeStatusModal.tsx`) with search, status filters, sorting, pagination, skeletons, empty/error states, and confirmation dialogs.
+  - **Priority:** P0 | **Dependencies:** T4.1, T4.2, T3.4 | **Status:** `[x]` Completed
+  - **Acceptance Criteria:** Responsive desktop table + mobile cards, profile view with real attendance/session empty states, and confirmation dialogs build and type-check cleanly.
+- **T4.5** — Enforce in `firestore.rules` and UI (`AuthContext.tsx` live listener + `RequireAuth`/`RequireRole`) that Employees cannot modify their own `role`, `employeeId`, or `status`, and deactivated accounts are immediately blocked.
+  - **Priority:** P0 | **Dependencies:** T2.4, T4.4 | **Status:** `[x]` Completed
+  - **Acceptance Criteria:** `firestore.rules` passes `@firebase/eslint-plugin-security-rules` with 0 errors and restricts `users`, `counters`, and `employeeIds` mutations to verified Admins only.
 
 ---
 
