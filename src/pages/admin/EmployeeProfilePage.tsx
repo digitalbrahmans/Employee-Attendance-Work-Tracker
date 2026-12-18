@@ -378,7 +378,7 @@ export function EmployeeProfilePage() {
               <EmptyState
                 icon={<Activity className="h-5 w-5" strokeWidth={1.75} />}
                 title="No active work sessions"
-                description="Live website work sessions started by this employee will appear here once Phase 7 is enabled."
+                description="Active website work sessions started by this employee will appear here in real time."
               />
             ) : (
               <div className="space-y-3">

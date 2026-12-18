@@ -6,6 +6,7 @@ export const ROUTES = {
   employees: '/employees',
   employeeProfile: '/employees/:uid',
   attendance: '/attendance',
+  workHistory: '/work-history',
   websites: '/websites',
   teamActivity: '/team-activity',
   reports: '/reports',

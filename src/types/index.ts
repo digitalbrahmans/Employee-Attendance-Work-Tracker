@@ -74,6 +74,15 @@ export interface WorkSession {
   updatedAt?: TimestampLike | Date | string | null;
 }
 
+export interface WorkSessionLock {
+  id: string;
+  uid: string;
+  websiteId: string;
+  sessionId: string;
+  active: boolean;
+  updatedAt?: TimestampLike | Date | string | null;
+}
+
 export interface ConflictMatch {
   sessionId: string;
   uid: string;

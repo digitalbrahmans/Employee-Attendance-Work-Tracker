@@ -9,7 +9,14 @@ import {
 } from 'firebase/firestore';
 import { BOOTSTRAPPED_ADMIN_EMAIL, FIRESTORE_COLLECTIONS } from '@/src/constants/app';
 import { getFirestoreDb, handleFirestoreError, OperationType } from '@/src/firebase';
-import type { ActivityLog, AttendanceRecord, UserProfile, Website, WorkSession } from '@/src/types';
+import type {
+  ActivityLog,
+  AttendanceRecord,
+  UserProfile,
+  Website,
+  WorkSession,
+  WorkSessionLock,
+} from '@/src/types';
 
 export function requireFirestoreDb() {
   const db = getFirestoreDb();
@@ -43,6 +50,12 @@ export const firebaseService = {
   },
   workSessionsCollection(): CollectionReference<WorkSession> {
     return collection(requireFirestoreDb(), FIRESTORE_COLLECTIONS.workSessions) as CollectionReference<WorkSession>;
+  },
+  workSessionDoc(sessionId: string): DocumentReference<WorkSession> {
+    return doc(requireFirestoreDb(), FIRESTORE_COLLECTIONS.workSessions, sessionId) as DocumentReference<WorkSession>;
+  },
+  workSessionLockDoc(lockId: string): DocumentReference<WorkSessionLock> {
+    return doc(requireFirestoreDb(), FIRESTORE_COLLECTIONS.workSessionLocks, lockId) as DocumentReference<WorkSessionLock>;
   },
   activityLogsCollection(): CollectionReference<ActivityLog> {
     return collection(requireFirestoreDb(), FIRESTORE_COLLECTIONS.activityLogs) as CollectionReference<ActivityLog>;

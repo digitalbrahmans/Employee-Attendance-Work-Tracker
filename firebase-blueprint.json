@@ -293,6 +293,40 @@
         "updatedAt"
       ]
     },
+    "WorkSessionLock": {
+      "title": "WorkSessionLock",
+      "description": "Atomic lock preventing duplicate active work sessions for the same employee and website.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "websiteId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "sessionId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "uid", "websiteId", "sessionId", "active", "updatedAt"]
+    },
     "ActivityLog": {
       "title": "ActivityLog",
       "description": "Immutable operational audit log for admin actions.",
@@ -400,6 +434,10 @@
     "/workSessions/{sessionId}": {
       "schema": { "$ref": "#/entities/WorkSession" },
       "description": "Active and completed client website work sessions."
+    },
+    "/workSessionLocks/{lockId}": {
+      "schema": { "$ref": "#/entities/WorkSessionLock" },
+      "description": "Per-(uid, websiteId) atomic lock preventing duplicate concurrent active sessions on the same website."
     },
     "/activityLogs/{logId}": {
       "schema": { "$ref": "#/entities/ActivityLog" },

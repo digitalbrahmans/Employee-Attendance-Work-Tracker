@@ -8,6 +8,7 @@ import { AppShell } from '@/src/layouts/AppShell';
 import { AttendancePage } from '@/src/pages/AttendancePage';
 import { EmployeeDashboardPage } from '@/src/pages/EmployeeDashboardPage';
 import { LoginPage } from '@/src/pages/LoginPage';
+import { MyWorkHistoryPage } from '@/src/pages/MyWorkHistoryPage';
 import { NotFoundPage } from '@/src/pages/NotFoundPage';
 import { SettingsPage } from '@/src/pages/SettingsPage';
 import { TeamActivityPage } from '@/src/pages/TeamActivityPage';
@@ -45,6 +46,7 @@ export default function App() {
                   <Route path={ROUTES.employeeDashboard} element={<EmployeeDashboardPage />} />
                   <Route path={ROUTES.teamActivity} element={<TeamActivityPage />} />
                   <Route path={ROUTES.attendance} element={<AttendancePage />} />
+                  <Route path={ROUTES.workHistory} element={<MyWorkHistoryPage />} />
                   <Route path={ROUTES.settings} element={<SettingsPage />} />
                   <Route path={ROUTES.unauthorized} element={<UnauthorizedPage />} />
 

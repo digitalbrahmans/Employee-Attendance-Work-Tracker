@@ -2,6 +2,7 @@ import {
   Activity,
   BarChart3,
   CalendarCheck,
+  Clock,
   Globe,
   LayoutDashboard,
   LogIn,
@@ -20,6 +21,8 @@ export function NavIcon({ name, className }: { name: NavItem['icon']; className?
       return <Users {...props} />;
     case 'calendar-check':
       return <CalendarCheck {...props} />;
+    case 'clock':
+      return <Clock {...props} />;
     case 'globe':
       return <Globe {...props} />;
     case 'activity':

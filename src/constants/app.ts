@@ -25,6 +25,7 @@ export const FIRESTORE_COLLECTIONS = {
   websites: 'websites',
   attendance: 'attendance',
   workSessions: 'workSessions',
+  workSessionLocks: 'workSessionLocks',
   activityLogs: 'activityLogs',
   settings: 'settings',
 } as const;

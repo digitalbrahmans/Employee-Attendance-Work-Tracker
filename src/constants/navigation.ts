@@ -4,7 +4,17 @@ export interface NavItem {
   id: string;
   label: string;
   path: AppRoutePath;
-  icon: 'layout-dashboard' | 'users' | 'calendar-check' | 'globe' | 'activity' | 'bar-chart-3' | 'settings' | 'shield-check' | 'log-in';
+  icon:
+    | 'layout-dashboard'
+    | 'users'
+    | 'calendar-check'
+    | 'clock'
+    | 'globe'
+    | 'activity'
+    | 'bar-chart-3'
+    | 'settings'
+    | 'shield-check'
+    | 'log-in';
   section: 'workspace' | 'administration' | 'account';
   description: string;
 }
@@ -33,6 +43,14 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     icon: 'calendar-check',
     section: 'workspace',
     description: 'Asia/Kolkata daily check-in logs and history',
+  },
+  {
+    id: 'work-history',
+    label: 'My Work History',
+    path: ROUTES.workHistory,
+    icon: 'clock',
+    section: 'workspace',
+    description: 'Personal website work sessions and tracked durations',
   },
   {
     id: 'admin-dashboard',
@@ -100,6 +118,10 @@ export const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> =
   [ROUTES.attendance]: {
     title: 'Attendance',
     subtitle: 'Check-in only attendance records in Asia/Kolkata (IST)',
+  },
+  [ROUTES.workHistory]: {
+    title: 'My Work History',
+    subtitle: 'Completed and active client website sessions in Asia/Kolkata (IST)',
   },
   [ROUTES.websites]: {
     title: 'Websites / Projects',
