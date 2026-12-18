@@ -2,10 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
-import express, { type Request, type Response, type NextFunction } from 'express';
-import { getFirebaseDatabaseId, getFirebaseProjectId } from './server/firebaseAdmin.ts';
-import { authRouter } from './server/routes/auth.ts';
-import { COMPANY_TIMEZONE, getISTDateKey } from './server/utils/timezone.ts';
+import express, { type Request, type Response } from 'express';
+import { apiErrorHandler, mountApiRoutes } from './server/app.ts';
+import { COMPANY_TIMEZONE } from './server/utils/timezone.ts';
 
 dotenv.config();
 
@@ -22,30 +21,7 @@ async function startServer(): Promise<void> {
   const app = express();
 
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '1mb' }));
-
-  app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({
-      status: 'ok',
-      service: 'digital-brahmans-tracker',
-      timezone: COMPANY_TIMEZONE,
-      dateKeyIST: getISTDateKey(),
-      firebaseProjectId: getFirebaseProjectId(),
-      firebaseDatabaseId: getFirebaseDatabaseId(),
-      timestamp: new Date().toISOString(),
-    });
-  });
-
-  app.use('/api', authRouter);
-
-  app.use('/api', (_req: Request, res: Response) => {
-    res.status(404).json({
-      error: {
-        code: 'NOT_FOUND',
-        message: 'API endpoint not found or scheduled for a later implementation phase.',
-      },
-    });
-  });
+  mountApiRoutes(app);
 
   if (!isProduction) {
     const { createServer: createViteServer } = await import('vite');
@@ -67,15 +43,7 @@ async function startServer(): Promise<void> {
     });
   }
 
-  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    console.error('[Server Error]', err);
-    res.status(500).json({
-      error: {
-        code: 'INTERNAL_SERVER_ERROR',
-        message: 'An unexpected server error occurred.',
-      },
-    });
-  });
+  app.use(apiErrorHandler);
 
   app.listen(PORT, HOST, () => {
     console.log(`Digital Brahmans server running on http://${HOST}:${PORT} (${COMPANY_TIMEZONE})`);

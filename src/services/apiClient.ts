@@ -67,6 +67,15 @@ export async function apiFetch<T>(
     throw new ApiClientError(errorMessage, response.status, errorCode);
   }
 
+  const contentType = (response.headers.get('content-type') || '').toLowerCase();
+  if (!contentType.includes('application/json')) {
+    throw new ApiClientError(
+      'Received an unexpected non-JSON response from /api. Verify API function routing.',
+      response.status,
+      'INVALID_API_RESPONSE',
+    );
+  }
+
   return (await response.json()) as T;
 }
 
