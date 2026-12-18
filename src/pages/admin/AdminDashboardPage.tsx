@@ -1,12 +1,22 @@
 import { Link } from 'react-router-dom';
 import { ShieldCheck } from 'lucide-react';
 import { PageHeader } from '@/src/components/common/PageHeader';
-import { Button, Card, CardHeader, EmployeeIdChip, EmptyState, StatusBadge } from '@/src/components/ui';
+import {
+  Button,
+  Card,
+  CardHeader,
+  EmployeeIdChip,
+  EmptyState,
+  Skeleton,
+  StatusBadge,
+} from '@/src/components/ui';
 import { ROUTES } from '@/src/constants/routes';
 import { useAuth } from '@/src/contexts/AuthContext';
+import { useWebsites } from '@/src/hooks/useWebsites';
 
 export function AdminDashboardPage() {
   const { profile } = useAuth();
+  const { activeWebsites, loading: websitesLoading } = useWebsites();
 
   return (
     <div className="space-y-6">
@@ -57,7 +67,13 @@ export function AdminDashboardPage() {
         </Card>
         <Card padding="md">
           <p className="text-xs font-medium text-slate-500">Active Client Websites</p>
-          <p className="mt-2 font-mono text-3xl font-semibold text-slate-900 tabular-nums">0</p>
+          {websitesLoading ? (
+            <Skeleton className="mt-2 h-8 w-16" />
+          ) : (
+            <p className="mt-2 font-mono text-3xl font-semibold text-slate-900 tabular-nums">
+              {activeWebsites.length}
+            </p>
+          )}
         </Card>
       </div>
 

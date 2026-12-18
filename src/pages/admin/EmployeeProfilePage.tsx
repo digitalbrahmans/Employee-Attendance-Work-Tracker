@@ -35,6 +35,7 @@ import {
   subscribeToEmployeeProfile,
   type EmployeeActivitySnapshot,
 } from '@/src/services/employeeService';
+import { resolveWebsiteDisplayName } from '@/src/services/websiteService';
 import type { UserProfile } from '@/src/types';
 import { formatISTDate, formatISTDateTime, formatISTTime, getISTDateKey } from '@/src/utils/timezone';
 
@@ -387,7 +388,12 @@ export function EmployeeProfilePage() {
                     className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-slate-900">{session.websiteName}</span>
+                      <span className="font-semibold text-slate-900">
+                        {resolveWebsiteDisplayName({
+                          websiteId: session.websiteId,
+                          websiteName: session.websiteName,
+                        })}
+                      </span>
                       <StatusBadge tone="working" label="Active" />
                     </div>
                     <p className="mt-1 text-slate-600">{session.description}</p>

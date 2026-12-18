@@ -1,4 +1,5 @@
 import { EMPLOYEE_ID_REGEX, VALIDATION_LIMITS } from '@/src/constants/app';
+import type { WebsiteStatus } from '@/src/types';
 
 const FIREBASE_UID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
 const DATE_KEY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -55,12 +56,31 @@ export function isValidHttpUrl(value: string): boolean {
   if (!trimmed) {
     return true;
   }
+  if (trimmed.length > VALIDATION_LIMITS.websiteUrlMax || /\s/.test(trimmed)) {
+    return false;
+  }
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && Boolean(parsed.hostname);
   } catch {
     return false;
   }
+}
+
+export function isValidWebsiteName(value: string): boolean {
+  const trimmed = value.trim();
+  return (
+    trimmed.length >= VALIDATION_LIMITS.websiteNameMin &&
+    trimmed.length <= VALIDATION_LIMITS.websiteNameMax
+  );
+}
+
+export function isValidClientName(value: string): boolean {
+  return value.trim().length <= VALIDATION_LIMITS.clientNameMax;
+}
+
+export function isValidWebsiteStatus(value: string): value is WebsiteStatus {
+  return value === 'active' || value === 'maintenance' || value === 'archived';
 }
 
 export function isValidWorkDescription(value: string): boolean {

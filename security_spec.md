@@ -25,7 +25,11 @@
 7. **Work Session Lifecycle, Website Status, & Duration Bounds:**
    - New `workSessions` must start with `status == 'active'`, `endedAt == null`, `durationSeconds == 0`, `startedAt == request.time`, `createdAt == request.time`, `updatedAt == request.time`, `employeeId == userData(request.auth.uid).employeeId` (for employees), and reference an existing `websites/{websiteId}` whose `status` is `'active'` or `'maintenance'`.
    - Employees can only stop (`active -> completed`) their own `active` session, with `endedAt == request.time`, immutable `id`, `uid`, `employeeId`, `websiteId`, `startedAt`, `createdAt`, `affectedKeys().hasOnly(['status', 'endedAt', 'durationSeconds', 'updatedAt'])`, and `durationSeconds * 1000 <= (request.time.toMillis() - existing().startedAt.toMillis()) + 5000`.
-8. **Admin Audit & Settings Integrity:**
+8. **Website Registry Integrity & Historical Resilience:**
+   - `websites/{websiteId}` allows `get` and `list` (with `status in ['active', 'maintenance', 'archived']`) for active verified users and Admins.
+   - `create` and `update` are restricted to active Admins (`isAdmin()`), enforcing `id`, `name` (2–120 chars), `url` (`""` or valid `http://`/`https://` URL up to 500 chars), `clientName` (0–100 chars), `status` in `['active', 'maintenance', 'archived']`, immutable `id`, `createdBy`, `createdAt`, `updatedAt == request.time`, and `affectedKeys().hasOnly(['name', 'url', 'clientName', 'status', 'updatedAt'])` on update.
+   - Deletes are denied (`allow delete: if false`) so archived websites and historical work session references remain intact.
+9. **Admin Audit & Settings Integrity:**
    - `activityLogs` are strictly append-only by active Admins with `actorUid == request.auth.uid`, `actorEmail == request.auth.token.email`, and `createdAt == request.time`; updates and deletes are denied (`false`).
    - `settings` are readable by active users/Admins and writable only by active Admins.
 

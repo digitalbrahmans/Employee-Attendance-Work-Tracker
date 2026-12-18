@@ -18,14 +18,14 @@
 | **Phase 3** | Authentication & Authorization | 5 | 5 | 0 | 0 | 0 | 100% |
 | **Phase 4** | Employee Management | 5 | 3 | 1 | 1 | 0 | 60% |
 | **Phase 5** | Attendance System | 4 | 4 | 0 | 0 | 0 | 100% |
-| **Phase 6** | Website Management | 4 | 0 | 0 | 0 | 4 | 0% |
+| **Phase 6** | Website Management | 4 | 2 | 2 | 0 | 0 | 50% |
 | **Phase 7** | Work Tracking | 6 | 0 | 0 | 0 | 6 | 0% |
 | **Phase 8** | Real-Time Team Activity | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 9** | Reports & CSV Export | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 10** | UI Polish & Responsive Design | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 11** | Security Testing | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 12** | Deployment | 3 | 0 | 0 | 0 | 3 | 0% |
-| **Total** | **All Phases** | **51** | **20** | **1** | **1** | **29** | **39%** |
+| **Total** | **All Phases** | **51** | **22** | **3** | **1** | **25** | **43%** |
 
 ---
 
@@ -123,16 +123,16 @@
 ## Phase 6: Website Management
 
 - **T6.1** — Define Website CRUD operations (Firestore client/admin-validated mutations or `/api/admin/websites`) with URL/length validation and `firestore.rules` locking writes to Admin only.
-  - **Priority:** P0 | **Dependencies:** T2.4, T3.4 | **Status:** `[ ]` Not Started
+  - **Priority:** P0 | **Dependencies:** T2.4, T3.4 | **Status:** `[~]` In Progress (Implemented `websiteService.ts`, website validators, and hardened `firestore.rules` passing ESLint/TS/Vite checks; awaiting manual `firestore.rules` publish and live Admin write / Employee read verification on `employee-tracking-system-ff6aa`)
   - **Acceptance Criteria:** Only Admin can create, edit, or archive websites; active employees can read websites.
 - **T6.2** — Build Admin `WebsitesPage.tsx` with table of websites, status badges (`active`, `maintenance`, `archived`), and Add/Edit Website modal.
-  - **Priority:** P0 | **Dependencies:** T6.1 | **Status:** `[ ]` Not Started
+  - **Priority:** P0 | **Dependencies:** T6.1 | **Status:** `[x]` Completed (Code & build verified: `WebsitesPage.tsx`, `WebsiteFormModal.tsx`, `ArchiveWebsiteModal.tsx`, and live `AdminDashboardPage` KPI wiring; live UI smoke test pending `T6.1` rules publish)
   - **Acceptance Criteria:** Admin can add, edit, and archive client websites cleanly with validation feedback.
 - **T6.3** — Build `useWebsites` hook providing real-time list of selectable (`active`/`maintenance`) websites for work session creation.
-  - **Priority:** P0 | **Dependencies:** T6.1 | **Status:** `[ ]` Not Started
+  - **Priority:** P0 | **Dependencies:** T6.1 | **Status:** `[x]` Completed (Code & build verified: `src/hooks/useWebsites.ts` subscribes in real time, excludes `archived` websites from `selectableWebsites`, and exposes `websitesById` / `getWebsiteLabel`)
   - **Acceptance Criteria:** Archived websites are excluded from new session dropdowns while historical session records still display `websiteName`.
 - **T6.4** — Verify historical resilience when a website status changes to `archived`.
-  - **Priority:** P2 | **Dependencies:** T6.3 | **Status:** `[ ]` Not Started
+  - **Priority:** P2 | **Dependencies:** T6.3 | **Status:** `[~]` In Progress (Non-destructive `archiveWebsite` mutation and `resolveWebsiteDisplayName` fallback implemented & wired into `EmployeeProfilePage.tsx`; end-to-end verification against archived websites in completed `workSessions` awaits Phase 7 live testing)
   - **Acceptance Criteria:** Existing completed sessions referencing archived websites render without errors or missing labels.
 
 ---

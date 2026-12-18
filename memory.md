@@ -115,9 +115,18 @@
   - Built `AdminAttendanceDashboard.tsx` (live Daily Overview showing both Checked In and Not Checked In active employees + Date Range Logs with employee, status, and search filters + pagination) and wired both Admin (`Team Attendance` / `My Attendance` tabs) and Employee views into `AttendancePage.tsx`.
   - **Live Manual Verification Passed:** Verified `DB001` Admin bootstrap and sign-in, `DB002` employee creation via manual Firebase Auth UID workflow, employee email verification & login, employee daily IST Check-In, duplicate Check-In prevention, and real-time visibility of `DB002` attendance in the Admin Team Attendance Dashboard.
 
+- **Phase 6 (Website Management — Code & Rules Hardened, Pending Live Test):**
+  - Tightened `firestore.rules` (`isValidWebsite` URL validation for `""` or HTTP/HTTPS URLs up to 500 chars; `affectedKeys().hasOnly(['name', 'url', 'clientName', 'status', 'updatedAt'])` on `websites` updates; `allow delete: if false` preserved) and updated `security_spec.md` — **pending manual publish to `employee-tracking-system-ff6aa`**.
+  - Added website validators in `src/utils/validators.ts` (`isValidWebsiteName`, `isValidClientName`, `isValidHttpUrl`, `isValidWebsiteStatus`) and `websiteUrlMax` in `src/constants/app.ts`.
+  - Implemented `src/services/websiteService.ts` (`subscribeToWebsites`, `createWebsite`, `updateWebsite`, `archiveWebsite`, `isWebsiteSelectable`, `resolveWebsiteDisplayName`) with atomic `activityLogs` audit writes and non-destructive archiving.
+  - Implemented `src/hooks/useWebsites.ts` gated on active auth state, providing real-time `selectableWebsites` (`active` and `maintenance` only, excluding `archived`), status breakdowns, `websitesById`, and `getWebsiteLabel`.
+  - Built Admin `WebsitesPage.tsx`, `WebsiteFormModal.tsx`, and `ArchiveWebsiteModal.tsx`, wired live `Active Client Websites` KPI count into `AdminDashboardPage.tsx`, and wired `resolveWebsiteDisplayName` into `EmployeeProfilePage.tsx`.
+  - Passed `npm run lint` (`tsc --noEmit`), `npm run build` (`vite build`), and `npm run lint:rules` (`eslint firestore.rules`).
+
 ### Pending Work
 - Live smoke test of employee edit / deactivation (`T4.2`) when needed.
-- Phases 6 through 12 (`T6.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started`. Next up: **Phase 6 — Website Management (`T6.1`–`T6.4`)**.
+- Manually publish updated `firestore.rules` to `employee-tracking-system-ff6aa` and run live Phase 6 CRUD/archive/rules tests (`T6.1`, `T6.2`, `T6.3`); end-to-end archived session resilience test (`T6.4`) awaits Phase 7 (`Work Tracking`).
+- Phases 7 through 12 (`T7.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started`. Next up after Phase 6 live verification: **Phase 7 — Work Tracking (`T7.1`–`T7.6`)**.
 
 ---
 
