@@ -1,9 +1,6 @@
-import { AlertTriangle, Clock } from 'lucide-react';
-import { Button, EmployeeIdChip, Modal } from '@/src/components/ui';
-import { useLiveWorkTicker } from '@/src/hooks/useLiveWorkTicker';
-import { computeElapsedSeconds } from '@/src/services/workSessionService';
+import { AlertTriangle } from 'lucide-react';
+import { Button, EmployeeIdChip, Modal, StatusBadge } from '@/src/components/ui';
 import type { ConflictMatch } from '@/src/types';
-import { formatDuration, formatISTTime } from '@/src/utils/timezone';
 
 interface ConflictWarningModalProps {
   open: boolean;
@@ -24,7 +21,6 @@ export function ConflictWarningModal({
   onCancel,
   onConfirmContinue,
 }: ConflictWarningModalProps) {
-  const nowMs = useLiveWorkTicker(open);
   const teammateCount = conflicts.length;
 
   return (
@@ -66,37 +62,25 @@ export function ConflictWarningModal({
         </div>
 
         <div className="max-h-72 space-y-2.5 overflow-y-auto pr-0.5">
-          {conflicts.map((conflict) => {
-            const elapsedSeconds = computeElapsedSeconds(conflict.startedAt, nowMs);
-            return (
-              <div
-                key={conflict.sessionId}
-                className="rounded-lg border border-slate-200 bg-slate-50 p-3.5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-slate-900">
-                      {conflict.employeeName}
-                    </span>
-                    <EmployeeIdChip employeeId={conflict.employeeId} />
-                  </div>
-                  <div className="flex items-center gap-1.5 font-mono text-xs text-slate-600 tabular-nums">
-                    <Clock className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.75} />
-                    <span>{formatISTTime(conflict.startedAt)}</span>
-                    <span className="text-slate-300" aria-hidden="true">
-                      ·
-                    </span>
-                    <span className="font-semibold text-slate-800">
-                      {formatDuration(elapsedSeconds)}
-                    </span>
-                  </div>
+          {conflicts.map((conflict) => (
+            <div
+              key={conflict.sessionId}
+              className="rounded-lg border border-slate-200 bg-slate-50 p-3.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold text-slate-900">
+                    {conflict.employeeName}
+                  </span>
+                  <EmployeeIdChip employeeId={conflict.employeeId} />
                 </div>
-                <p className="mt-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 break-words">
-                  “{conflict.description}”
-                </p>
+                <StatusBadge tone="working" label="Active" />
               </div>
-            );
-          })}
+              <p className="mt-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 break-words">
+                “{conflict.description}”
+              </p>
+            </div>
+          ))}
         </div>
 
         {errorMessage ? (

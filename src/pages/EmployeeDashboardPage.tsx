@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Clock, Play } from 'lucide-react';
+import { AlertCircle, Briefcase, Play } from 'lucide-react';
 import { PageHeader } from '@/src/components/common/PageHeader';
-import { CheckInCard } from '@/src/components/domain/attendance/CheckInCard';
 import { StartWorkSessionModal } from '@/src/components/domain/sessions/StartWorkSessionModal';
 import { WorkSessionCard } from '@/src/components/domain/sessions/WorkSessionCard';
+import { CheckInCard } from '@/src/components/domain/attendance/CheckInCard';
 import {
   Button,
   Card,
@@ -16,7 +16,6 @@ import {
 } from '@/src/components/ui';
 import { ROUTES } from '@/src/constants/routes';
 import { useAuth } from '@/src/contexts/AuthContext';
-import { useLiveWorkTicker } from '@/src/hooks/useLiveWorkTicker';
 import { useMyWorkSessions } from '@/src/hooks/useMyWorkSessions';
 import { useWebsites } from '@/src/hooks/useWebsites';
 
@@ -36,14 +35,13 @@ export function EmployeeDashboardPage() {
   } = useMyWorkSessions();
 
   const [startModalOpen, setStartModalOpen] = useState(false);
-  const nowMs = useLiveWorkTicker(activeSessions.length > 0);
   const canTrackWork = Boolean(profile && profile.status === 'active');
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Employee Dashboard"
-        description="Daily check-in and independent multi-website work tracking in Asia/Kolkata (IST)."
+        description="Daily check-in and independent multi-website task tracking in Asia/Kolkata (IST)."
         actions={
           <>
             <Button
@@ -111,9 +109,9 @@ export function EmployeeDashboardPage() {
               </div>
             ) : activeSessions.length === 0 ? (
               <EmptyState
-                icon={<Clock className="h-5 w-5" strokeWidth={1.75} />}
+                icon={<Briefcase className="h-5 w-5" strokeWidth={1.75} />}
                 title="No active work sessions"
-                description="Select an active or maintenance client website and describe your task to begin live tracking."
+                description="Select an active or maintenance client website and describe your task to start working."
                 action={
                   <Button
                     variant="primary"
@@ -131,7 +129,6 @@ export function EmployeeDashboardPage() {
                   <WorkSessionCard
                     key={session.id}
                     session={session}
-                    nowMs={nowMs}
                     websitesById={websitesById}
                     stopping={stoppingSessionIds.has(session.id)}
                     onStop={(sessionId) => void stopSession(sessionId)}

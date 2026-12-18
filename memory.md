@@ -38,16 +38,18 @@
 - **Check-In Only:** Employees can check in **once per calendar day** in **`Asia/Kolkata`** timezone.
 - Recorded using **server timestamps** and server-computed `Asia/Kolkata` `dateKey` (`YYYY-MM-DD`).
 - **No mandatory Check-out feature** in v1.0.
+- **Admin Manual Attendance Deletion:** Only verified Admins can preview and permanently delete selected `attendance` records by IST date range and employee scope (one, multiple, or all employees) via `DeleteAttendanceModal.tsx` and `activityLogs` audit logging.
 - **Attendance and website work sessions are strictly independent** (checking in does not start work; starting/stopping work does not affect attendance).
 
-### 3.4 Website Work Tracking Rules
-- Employees can work on **multiple websites simultaneously** (concurrent active sessions).
-- Each work session stores: `employee` (`uid`, `employeeId`, `employeeName`), `website` (`websiteId`, `websiteName`), `description`, `startedAt`, `endedAt`, `durationSeconds`, `status` (`active` | `completed`).
+### 3.4 Website Work Tracking Rules (Task-Based UI + 7-Day Retention Prep)
+- Employees can work on **multiple websites simultaneously** (concurrent active sessions across different websites).
+- Work tracking UI is **task-based**: Employee Dashboard, My Work History, Conflict Warning Modal, Admin Work Session Monitor, and Employee Profile active tasks omit elapsed timers, start/end timestamps, and durations.
+- Firestore documents internally preserve `startedAt`, `endedAt`, `durationSeconds`, `dateKey`, `status` (`active` | `completed`), plus `expiresAt` (`null` while active; `+7 days` once stopped/completed for Firestore TTL cleanup).
 - Employees can start and stop individual work sessions independently; **stopping one session must never stop other sessions**.
 
 ### 3.5 Website Conflict Warning & Collaboration
 - Before starting a work session on a website, the system checks if another employee already has an `active` session on that website.
-- If yes, display a **Conflict Warning Dialog** showing the active employee's **name**, **`DB###` ID**, and **current work description**.
+- If yes, display a **Conflict Warning Dialog** showing the active employee's **name**, **`DB###` ID**, `Active` badge, and **current work description**.
 - Employee can **Cancel** or **Continue Anyway** if collaboration is required (multiple employees may work on the same website simultaneously).
 
 ### 3.6 Real-Time Team Activity
@@ -67,8 +69,9 @@
 
 | Area | Decision |
 | :--- | :--- |
-| **Firestore Collections** | `counters/employeeId`, `employeeIds/{employeeId}`, `users/{uid}`, `websites/{websiteId}`, `attendance/{uid}_{YYYY-MM-DD}`, `workSessions/{sessionId}`, `activityLogs/{logId}`, `settings/{settingId}` |
-| **Attendance Uniqueness** | Deterministic doc ID `${uid}_${dateKey}` created via `Asia/Kolkata` server time / `request.time`. |
+| **Firestore Collections** | `counters/employeeId`, `employeeIds/{employeeId}`, `users/{uid}`, `websites/{websiteId}`, `attendance/{uid}_{YYYY-MM-DD}`, `workSessions/{sessionId}`, `workSessionLocks/{uid}_{websiteId}`, `activityLogs/{logId}`, `settings/{settingId}` |
+| **Attendance Uniqueness & Deletion** | Deterministic doc ID `${uid}_${dateKey}` created via `Asia/Kolkata` server time / `request.time`. Admin manual deletion allowed via `isAdmin() && isValidId(attendanceId)` using preview + bounded `writeBatch` + `activityLogs` (`attendance_deleted`). |
+| **7-Day Data Retention** | `workSessions` (`status: 'completed'`) and `workSessionLocks` (`active: false`) write `expiresAt` (`+7 days`), while active sessions/locks write `expiresAt: null`. Requires manual Firestore TTL activation in Firebase Console (`workSessions.expiresAt`, `workSessionLocks.expiresAt`). Historical pre-update completed docs without `expiresAt` are unaffected by TTL. |
 | **Firebase Project & Auth Model** | Active project is **`employee-tracking-system-ff6aa`** (owner & initial `DB001` Admin: `website.digitalbrahmans@gmail.com`, Firestore database: `(default)`), configured via `VITE_FIREBASE_*` Secrets. Because runtime IAM permissions for `firebase-admin` Auth/Firestore management are not granted, Employee Auth accounts are created manually in Firebase Console, and Admin-only Firestore `runTransaction` (`employeeService.ts`) + hardened `firestore.rules` manage `users`, `counters/employeeId`, `employeeIds`, and `activityLogs`. Server `firebase-admin` performs stateless `verifyIdToken()` only. |
 | **Real-Time Listeners** | Bounded `onSnapshot` listeners for active/directory `users`, today's IST `attendance`, and `active` `workSessions`, plus live `users/{uid}` listener in `AuthContext` to enforce immediate client sign-out upon deactivation. |
 | **Client SDK Config** | Explicit `getFirestore(app, firebaseConfig.firestoreDatabaseId)` loaded strictly from `import.meta.env.VITE_FIREBASE_*` (`(default)`). |
@@ -123,10 +126,17 @@
   - Built Admin `WebsitesPage.tsx`, `WebsiteFormModal.tsx`, and `ArchiveWebsiteModal.tsx`, wired live `Active Client Websites` KPI count into `AdminDashboardPage.tsx`, and wired `resolveWebsiteDisplayName` into `EmployeeProfilePage.tsx`.
   - Passed `npm run lint` (`tsc --noEmit`), `npm run build` (`vite build`), and `npm run lint:rules` (`eslint firestore.rules`).
 
+- **Phase 7 (Task-Based Work Tracking + 7-Day TTL Prep) & Admin Attendance Deletion (Implemented, Pending Rules Publish & Live Verification):**
+  - Implemented `src/services/workSessionService.ts`, `useMyWorkSessions`, `useAdminWorkMonitor`, `StartWorkSessionModal`, `ConflictWarningModal`, `WorkSessionCard`, `EmployeeDashboardPage`, `MyWorkHistoryPage`, and `AdminDashboardPage` work session monitor (`workSessions` + `workSessionLocks`).
+  - Converted Work Tracking UI to a **task-based system**: removed all elapsed timers, `useLiveWorkTicker.ts`, `computeElapsedSeconds`, `formatDuration` (from `src/utils/timezone.ts`), `Started`/`Ended` timestamps, and `Total Tracked Duration` card from Employee Dashboard, Conflict Warning Modal, My Work History, Admin Work Session Monitor, and Employee Profile active work cards while keeping internal Firestore schema (`startedAt`, `endedAt`, `durationSeconds`, `dateKey`) intact.
+  - Added 7-day retention `expiresAt` support (`null` on active sessions/locks, `+7 days` on stop/release) in `src/types/index.ts`, `firebase-blueprint.json`, `firestore.rules`, and `workSessionService.ts` (automatic deletion becomes active only after manual Firestore TTL policy configuration in Firebase Console).
+  - Implemented Admin-only manual attendance deletion (`allow delete: if isAdmin() && isValidId(attendanceId)` in `firestore.rules`, `previewAttendanceForDeletion` & `deleteAttendanceRecords` bounded `writeBatch` in `attendanceService.ts`, `DeleteAttendanceModal.tsx`, and trigger inside `AdminAttendanceDashboard.tsx`) with `activityLogs` (`attendance_deleted`) audit logging.
+
 ### Pending Work
 - Live smoke test of employee edit / deactivation (`T4.2`) when needed.
-- Manually publish updated `firestore.rules` to `employee-tracking-system-ff6aa` and run live Phase 6 CRUD/archive/rules tests (`T6.1`, `T6.2`, `T6.3`); end-to-end archived session resilience test (`T6.4`) awaits Phase 7 (`Work Tracking`).
-- Phases 7 through 12 (`T7.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started`. Next up after Phase 6 live verification: **Phase 7 — Work Tracking (`T7.1`–`T7.6`)**.
+- Manually publish updated `firestore.rules` to `employee-tracking-system-ff6aa` and configure Firestore TTL policies (`workSessions.expiresAt`, `workSessionLocks.expiresAt`) in Firebase Console.
+- Run live verification for Phase 6 (`T6.1`–`T6.4`), Phase 7 (`T7.1`–`T7.6`), 7-day `expiresAt` field behavior, and Admin manual attendance deletion.
+- Phases 8 through 12 (`T8.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started` (Phase 8 must not be started until approved).
 
 ---
 

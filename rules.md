@@ -30,7 +30,7 @@ All engineers and AI coding agents working on this repository must strictly foll
 - **Functional Components Only:** Use React 19 functional components and custom hooks. No class components except `ErrorBoundary`.
 - **Single Responsibility:** Keep page components focused on layout and data composition; extract reusable UI widgets into `src/components/ui/` and domain cards/dialogs into `src/components/domain/`.
 - **Hooks Discipline:**
-  - Always clean up Firestore `onSnapshot` listeners and `setInterval` timers (for live session elapsed clocks) in `useEffect` return functions.
+  - Always clean up Firestore `onSnapshot` listeners and `setInterval` timers (such as `useIstClock` for IST midnight rollover) in `useEffect` return functions.
   - Keep `useEffect` dependency arrays minimal and primitive where possible to prevent listener churn.
 - **No `window.alert`, `window.confirm`, or `window.open`:** Because the app runs in an iframe-compatible environment, always use custom accessible Modal/Dialog components and Toast notifications.
 
@@ -121,10 +121,11 @@ All engineers and AI coding agents working on this repository must strictly foll
 - **No unbounded arrays or blobs:** Never store images, base64 strings, or growing arrays inside Firestore documents.
 
 ### 6.3 Security Rules (`firestore.rules`) & Schema Sync
-- Keep `firebase-blueprint.json` and `firestore.rules` strictly synchronized.
+- Keep `firebase-blueprint.json` and `firestore.rules` strictly synchronized (including `expiresAt` on `workSessions` and `workSessionLocks`).
 - Enforce `maxLength` and `pattern` constraints defined in `firebase-blueprint.json` in both `firestore.rules` and frontend/backend validators.
 - Default-deny everything (`match /{document=**} { allow read, write: if false; }`).
-- Client writes to `counters/*` are always forbidden.
+- Client writes to `counters/*` are always forbidden for non-admins.
+- Admin manual `attendance` deletions must use bounded `writeBatch` chunks (`<= 400` writes/batch) after explicit preview and confirmation, and log an audit entry in `activityLogs`.
 - Redeploy rules whenever `firestore.rules` changes.
 
 ---
@@ -170,7 +171,7 @@ All engineers and AI coding agents working on this repository must strictly foll
 
 ### 10.1 Performance
 - Lazy-load Admin-only pages or heavy CSV utilities if bundle size grows.
-- Compute live session elapsed durations cleanly using a single 1-second interval hook driven by `startedAt.toMillis()` vs `Date.now()`, never writing elapsed ticks to Firestore.
+- Keep Work Tracking views task-based (no 1-second timer intervals on session cards, history tables, or conflict modals); use lightweight 30s `useIstClock` solely for `Asia/Kolkata` date rollover and Header IST clock.
 
 ### 10.2 Testing Requirements
 Before marking any task `[x] Completed` in `tasks.md`:

@@ -61,6 +61,7 @@ Only two roles exist in Version 1.0: **`admin`** and **`employee`**. Public regi
 | Daily Check-In (once per IST day) | Yes (optional for admin) | Yes | No |
 | View own attendance history | Yes | Yes | No |
 | View all employees' attendance logs | Yes | Today's team status via Team Activity; full historical logs Admin-only | No |
+| Manually delete attendance records (date range & employee filter) | Yes | No | No |
 | Start / Stop own website work sessions | Yes | Yes | No |
 | Stop another employee's work session | Admin override (optional) | No | No |
 | View live Team Activity (all employees) | Yes | Yes | No |
@@ -96,34 +97,34 @@ Only two roles exist in Version 1.0: **`admin`** and **`employee`**. Public regi
   - An employee can start or stop a website work session regardless of whether they have checked in yet (though UI may display a non-blocking reminder if not checked in).
 - **FR-306:** Employees can view their own attendance history (date, check-in time in IST, status).
 - **FR-307:** Admin can view attendance logs for all employees filtered by date range and employee.
+- **FR-308:** Admin can manually delete `attendance` records by IST date range (`From Date` to `To Date`) and employee scope (one, multiple, or all employees), with mandatory record preview + exact count, confirmation dialog, and an immutable Admin audit entry in `activityLogs`.
 
 ### 6.4 Website Management
 - **FR-401:** Admin can add new client websites with: Website Name (required), Website URL (optional or validated URL), Client Name (optional), and Status (`active` | `maintenance` | `archived`).
 - **FR-402:** Admin can edit website metadata and change website status.
 - **FR-403:** Archived websites cannot be selected when starting new work sessions, while historical work sessions referencing them remain intact and readable.
 
-### 6.5 Website Work Tracking
+### 6.5 Website Work Tracking (Task-Based UI)
 - **FR-501:** An employee can work on **multiple websites simultaneously** (e.g., an active session on Website A and an active session on Website B at the same time).
-- **FR-502:** Each work session record must store:
+- **FR-502:** Each work session record stores internally in Firestore:
   - `employee` (`uid`, `employeeId`, `employeeName`)
   - `website` (`websiteId`, `websiteName`)
   - `description` (work description / task summary, required, 3–500 characters)
-  - `startedAt` (server timestamp)
-  - `endedAt` (server timestamp, `null` while active)
-  - `durationSeconds` (computed integer seconds upon stop; `0` or live-computed while active)
+  - `dateKey` (`YYYY-MM-DD` in `Asia/Kolkata`)
+  - `startedAt`, `endedAt`, `durationSeconds` (retained in Firestore schema for compatibility)
   - `status` (`active` | `completed`)
+  - `expiresAt` (`null` while active; server-validated `+7 days` TTL timestamp once completed)
 - **FR-503:** Employees can start a new work session by selecting an active website and entering a work description.
 - **FR-504:** Employees can stop any individual active work session. Stopping one session **must not** affect or stop any other active sessions owned by that employee.
-- **FR-505:** Upon stopping a session, `endedAt` is recorded via server timestamp, `durationSeconds` is calculated accurately, and `status` transitions to `completed`.
-- **FR-506:** Employees can view their own active sessions (with live elapsed timers) and their completed previous work sessions.
+- **FR-505:** Upon stopping a session, `status` transitions to `completed` and `expiresAt` is set for 7-day retention cleanup.
+- **FR-506:** Work tracking UI operates as a **task-based system** (without live elapsed timers, start/end timestamps, or duration displays on Employee Dashboard, My Work History, or Admin Work Session Monitor).
 
 ### 6.6 Website Conflict Warning & Collaboration
-- **FR-601:** Before starting a work session on a selected website, the system must query all currently `active` work sessions for that `websiteId` (excluding or clearly distinguishing the current user's own session if applicable, though warning primarily targets other teammates).
+- **FR-601:** Before starting a work session on a selected website, the system must query all currently `active` work sessions for that `websiteId`.
 - **FR-602:** If one or more other employees have an active session on that website, the UI must present a **Conflict Warning Dialog** displaying:
   - Website name
   - Each active teammate's **Name** and **Employee ID**
-  - Each teammate's **Current Work Description**
-  - How long they have been active
+  - Each teammate's **Current Work Description** and **Active** status
 - **FR-603:** The dialog must provide two clear actions:
   1. **Cancel:** Abort starting the session.
   2. **Continue Anyway (Collaborate):** Proceed with starting the new concurrent work session on that website.
@@ -150,7 +151,11 @@ Only two roles exist in Version 1.0: **`admin`** and **`employee`**. Public regi
 - **FR-804:** Admin can generate summary reports (e.g., total hours per website, total hours per employee, attendance count per employee over a date range).
 - **FR-805:** Admin can export **CSV** files for:
   - Attendance Report (Date, Employee ID, Employee Name, Check-in Time IST)
-  - Work Sessions Report (Session ID, Date, Employee ID, Employee Name, Website Name, Work Description, Start Time IST, End Time IST, Duration HH:MM:SS, Status)
+  - Work Sessions Report (Session ID, Date, Employee ID, Employee Name, Website Name, Work Description, Status)
+
+### 6.9 Data Retention Policy (7-Day Operational Work Cleanup)
+- **FR-901:** Completed daily work sessions (`workSessions` with `status == 'completed'`) and released lock shells (`workSessionLocks` with `active == false`) retain today + days 1–6 and carry an `expiresAt` timestamp (`+7 days` from stop/completion) for automatic server-side cleanup via Firestore Time-to-Live (TTL) once enabled in Firebase Console.
+- **FR-902:** Active work sessions (`status == 'active'`), active locks (`active == true`), employee profiles (`users`), Firebase Auth accounts, `employeeIds`, `counters`, `websites`, `settings`, `attendance` records (except explicit Admin deletion under `FR-308`), and Admin `activityLogs` are never automatically deleted.
 
 ---
 
@@ -187,10 +192,10 @@ Only two roles exist in Version 1.0: **`admin`** and **`employee`**. Public regi
 1. **AC-1 (No Public Signup):** Visiting `/login` shows only a Sign-In form. Calling any account creation endpoint without a valid Admin token returns `401 Unauthorized` or `403 Forbidden`.
 2. **AC-2 (Sequential Employee ID):** Creating the first 3 employees sequentially generates `DB001`, `DB002`, and `DB003`. Attempting to set a duplicate ID or invalid format (e.g., `EMP001`) as Admin returns a `400`/`409` validation error.
 3. **AC-3 (Check-In Once Per Day IST):** Clicking "Check In" records a timestamp in `Asia/Kolkata` and disables repeat check-ins for that IST date. Refreshing the page preserves "Checked In" state. At `00:00:01 IST` the next day, check-in is available again.
-4. **AC-4 (Independent Multi-Session Tracking):** Employee starts Session 1 on `Client Site A` and Session 2 on `Client Site B`. Both timers run concurrently. Stopping Session 1 sets its `status` to `completed` with accurate `durationSeconds`, while Session 2 remains `active`.
+4. **AC-4 (Independent Multi-Session Tracking):** Employee starts Session 1 on `Client Site A` and Session 2 on `Client Site B`. Both active task cards run concurrently without elapsed timers or start/end time clutter. Stopping Session 1 marks only Session 1 `completed` (setting `expiresAt` +7 days), while Session 2 remains `active` (`expiresAt: null`).
 5. **AC-5 (Conflict Warning & Collaboration):** While Employee A (`DB001`) has an active session on `Client Site A` with description `"Fixing header CSS"`, Employee B (`DB002`) selects `Client Site A` and clicks Start. A warning modal appears naming `Employee A` and `"Fixing header CSS"`. Clicking "Cancel" creates no session; clicking "Continue Anyway" starts Employee B's concurrent session.
 6. **AC-6 (Real-Time Team Sync):** When Employee A checks in or starts/stops a session, Employee B's and Admin's Team Activity views update automatically within 2 seconds without refreshing.
-7. **AC-7 (CSV Export):** Admin filters work sessions by date range and clicks "Export CSV". A properly formatted `.csv` file downloads with IST timestamps, Employee IDs, Websites, Descriptions, and Durations.
+7. **AC-7 (CSV Export & Admin Attendance Deletion):** Admin filters work sessions by date range and exports CSV, and can manually preview & delete matching attendance records by IST date range and employee selection with confirmation and audit logging.
 
 ---
 

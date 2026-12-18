@@ -1,13 +1,10 @@
-import { Clock, Globe, Square } from 'lucide-react';
+import { Calendar, Globe, Square } from 'lucide-react';
 import { Button, Card, StatusBadge } from '@/src/components/ui';
 import { resolveWebsiteDisplayName } from '@/src/services/websiteService';
-import { computeElapsedSeconds } from '@/src/services/workSessionService';
 import type { Website, WorkSession } from '@/src/types';
-import { formatDuration, formatISTTime } from '@/src/utils/timezone';
 
 interface WorkSessionCardProps {
   session: WorkSession;
-  nowMs: number;
   websitesById?: ReadonlyMap<string, Website>;
   stopping?: boolean;
   onStop: (sessionId: string) => void;
@@ -15,7 +12,6 @@ interface WorkSessionCardProps {
 
 export function WorkSessionCard({
   session,
-  nowMs,
   websitesById,
   stopping = false,
   onStop,
@@ -26,7 +22,6 @@ export function WorkSessionCard({
     websiteName: session.websiteName,
     websitesById,
   });
-  const elapsedSeconds = computeElapsedSeconds(session.startedAt, nowMs);
 
   return (
     <Card padding="md" className="flex h-full flex-col justify-between gap-4 border-blue-200/80">
@@ -58,23 +53,14 @@ export function WorkSessionCard({
           {session.description}
         </p>
 
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-slate-500 tabular-nums">
-          <Clock className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.75} />
-          <span>Started {formatISTTime(session.startedAt)}</span>
-          <span className="text-slate-300" aria-hidden="true">
-            ·
-          </span>
-          <span>{session.dateKey}</span>
+        <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-slate-500 tabular-nums">
+          <Calendar className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.75} />
+          <span>IST Date: {session.dateKey}</span>
         </div>
       </div>
 
       <div className="flex items-center justify-between gap-3 border-t border-slate-200 pt-3">
-        <div>
-          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500">Elapsed</p>
-          <p className="font-mono text-lg font-semibold text-slate-900 tabular-nums">
-            {formatDuration(elapsedSeconds)}
-          </p>
-        </div>
+        <span className="text-xs font-medium text-slate-500">Active task</span>
 
         <Button
           type="button"

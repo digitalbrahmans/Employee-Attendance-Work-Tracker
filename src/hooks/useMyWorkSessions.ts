@@ -109,7 +109,7 @@ export function useMyWorkSessions(): UseMyWorkSessionsResult {
       showToast({
         variant: 'success',
         title: `Started session on "${created.websiteName}"`,
-        description: 'Live timer is running independently of daily attendance.',
+        description: 'Task session is active and tracked independently of daily attendance.',
       });
       return created;
     },

@@ -5,8 +5,9 @@ import {
   limit,
   onSnapshot,
   query,
-  serverTimestamp,
   runTransaction,
+  serverTimestamp,
+  Timestamp,
   where,
 } from 'firebase/firestore';
 import { FIRESTORE_COLLECTIONS } from '@/src/constants/app';
@@ -42,6 +43,9 @@ export interface ConflictCheckResult {
   otherConflicts: ConflictMatch[];
 }
 
+export const WORK_DATA_RETENTION_DAYS = 7;
+const WORK_DATA_RETENTION_MS = WORK_DATA_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+
 // Tracks small client-vs-Firestore server clock differences observed after serverTimestamp writes.
 let estimatedServerOffsetMs = 0;
 
@@ -56,16 +60,8 @@ function calibrateServerOffset(serverTs: TimestampLike | Date | string | null | 
   }
 }
 
-export function computeElapsedSeconds(
-  startedAt: TimestampLike | Date | string | null | undefined,
-  nowMs: number = Date.now(),
-): number {
-  const startedDate = toDate(startedAt);
-  if (!startedDate) {
-    return 0;
-  }
-  const adjustedNow = nowMs + estimatedServerOffsetMs;
-  return Math.max(0, Math.floor((adjustedNow - startedDate.getTime()) / 1000));
+function buildRetentionExpiryTimestamp(baseLocalMs: number = Date.now()): Timestamp {
+  return Timestamp.fromMillis(baseLocalMs + estimatedServerOffsetMs + WORK_DATA_RETENTION_MS);
 }
 
 function isPermissionDeniedError(error: unknown): boolean {
@@ -281,6 +277,7 @@ export async function startWorkSession(
         durationSeconds: 0,
         createdAt: now,
         updatedAt: now,
+        expiresAt: null,
       });
 
       if (lockSnap.exists()) {
@@ -288,6 +285,7 @@ export async function startWorkSession(
           active: true,
           sessionId,
           updatedAt: now,
+          expiresAt: null,
         });
       } else {
         transaction.set(lockRef, {
@@ -297,6 +295,7 @@ export async function startWorkSession(
           sessionId,
           active: true,
           updatedAt: now,
+          expiresAt: null,
         });
       }
     });
@@ -370,21 +369,24 @@ export async function stopWorkSession(
       const lockRef = firebaseService.workSessionLockDoc(`${existing.uid}_${existing.websiteId}`);
       const lockSnap = await transaction.get(lockRef);
 
+      const localStopMs = Date.now();
       const startedDate = toDate(existing.startedAt);
       const durationSeconds = startedDate
         ? Math.max(
             0,
-            Math.floor((Date.now() + estimatedServerOffsetMs - startedDate.getTime()) / 1000),
+            Math.floor((localStopMs + estimatedServerOffsetMs - startedDate.getTime()) / 1000),
           )
         : 0;
 
       const now = serverTimestamp();
+      const expiresAt = buildRetentionExpiryTimestamp(localStopMs);
 
       transaction.update(sessionRef, {
         status: 'completed',
         endedAt: now,
         durationSeconds,
         updatedAt: now,
+        expiresAt,
       });
 
       if (
@@ -396,6 +398,7 @@ export async function stopWorkSession(
           active: false,
           sessionId: '',
           updatedAt: now,
+          expiresAt,
         });
       }
     });
@@ -407,7 +410,9 @@ export async function stopWorkSession(
         'Work session was stopped, but updated record could not be loaded.',
       );
     }
-    return updatedSnap.data();
+    const updated = updatedSnap.data();
+    calibrateServerOffset(updated.endedAt, Date.now());
+    return updated;
   } catch (error) {
     if (error instanceof WorkSessionServiceError) {
       throw error;

@@ -398,7 +398,7 @@ export function EmployeeProfilePage() {
                     </div>
                     <p className="mt-1 text-slate-600">{session.description}</p>
                     <p className="mt-2 font-mono text-[11px] text-slate-500 tabular-nums">
-                      Started: {formatISTTime(session.startedAt)}
+                      IST Date: {session.dateKey}
                     </p>
                   </div>
                 ))}

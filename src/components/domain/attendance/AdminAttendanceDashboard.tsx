@@ -6,7 +6,9 @@ import {
   ChevronRight,
   RefreshCw,
   Search,
+  Trash2,
 } from 'lucide-react';
+import { DeleteAttendanceModal } from '@/src/components/domain/attendance/DeleteAttendanceModal';
 import { EmployeeAvatar } from '@/src/components/domain/employees/EmployeeAvatar';
 import {
   Button,
@@ -68,6 +70,7 @@ export function AdminAttendanceDashboard() {
   const [rangeError, setRangeError] = useState<string | null>(null);
 
   const [retryNonce, setRetryNonce] = useState<number>(0);
+  const [deleteModalOpen, setDeleteModalOpen] = useState<boolean>(false);
 
   useEffect(() => {
     setEmployeesLoading(true);
@@ -448,6 +451,16 @@ export function AdminAttendanceDashboard() {
                 leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
               >
                 Refresh
+              </Button>
+
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => setDeleteModalOpen(true)}
+                disabled={employeesLoading}
+                leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+              >
+                Delete Records
               </Button>
             </div>
           </div>
@@ -841,6 +854,16 @@ export function AdminAttendanceDashboard() {
           </div>
         ) : null}
       </Card>
+
+      <DeleteAttendanceModal
+        open={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        employees={employees}
+        defaultFromDate={viewMode === 'single_date' ? selectedDate : fromDate}
+        defaultToDate={viewMode === 'single_date' ? selectedDate : toDateRange}
+        defaultEmployeeUid={selectedEmployeeUid}
+        onDeleted={() => setRetryNonce((n) => n + 1)}
+      />
     </div>
   );
 }

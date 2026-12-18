@@ -19,13 +19,13 @@
 | **Phase 4** | Employee Management | 5 | 3 | 1 | 1 | 0 | 60% |
 | **Phase 5** | Attendance System | 4 | 4 | 0 | 0 | 0 | 100% |
 | **Phase 6** | Website Management | 4 | 2 | 2 | 0 | 0 | 50% |
-| **Phase 7** | Work Tracking | 6 | 0 | 0 | 0 | 6 | 0% |
+| **Phase 7** | Work Tracking (Task-Based + Retention Prep) | 6 | 0 | 6 | 0 | 0 | 0% |
 | **Phase 8** | Real-Time Team Activity | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 9** | Reports & CSV Export | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 10** | UI Polish & Responsive Design | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 11** | Security Testing | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 12** | Deployment | 3 | 0 | 0 | 0 | 3 | 0% |
-| **Total** | **All Phases** | **51** | **22** | **3** | **1** | **25** | **43%** |
+| **Total** | **All Phases** | **51** | **22** | **9** | **1** | **19** | **43%** |
 
 ---
 
@@ -114,9 +114,9 @@
 - **T5.3** — Build `EmployeeAttendanceHistory.tsx` and Employee view in `AttendancePage.tsx` showing personal attendance history (`Asia/Kolkata` date, check-in time, status) with IST date range filters and pagination.
   - **Priority:** P1 | **Dependencies:** T5.2 | **Status:** `[x]` Completed (Live-verified)
   - **Acceptance Criteria:** Displays accurate historical records scoped via `where('uid', '==', uid)` ordered newest first.
-- **T5.4** — Build `AdminAttendanceDashboard.tsx` and Admin view in `AttendancePage.tsx` with live Daily Overview (Checked In + Not Checked In breakdown), Date Range Logs (`Asia/Kolkata`), employee/status/search filters, and pagination.
-  - **Priority:** P1 | **Dependencies:** T5.1, T3.4 | **Status:** `[x]` Completed (Live-verified: Admin Team Attendance Dashboard displays `DB002` attendance in real time)
-  - **Acceptance Criteria:** Admin can inspect live daily attendance and filter historical team logs by IST date range, employee, status, and search query.
+- **T5.4** — Build `AdminAttendanceDashboard.tsx` and Admin view in `AttendancePage.tsx` with live Daily Overview (Checked In + Not Checked In breakdown), Date Range Logs (`Asia/Kolkata`), employee/status/search filters, pagination, and Admin manual attendance deletion (`DeleteAttendanceModal.tsx` preview + confirmation + audit log).
+  - **Priority:** P1 | **Dependencies:** T5.1, T3.4 | **Status:** `[x]` Completed (Daily Overview & Date Range Logs live-verified; manual Admin deletion extension implemented & lint/build verified, awaiting manual `firestore.rules` publish & live deletion smoke test)
+  - **Acceptance Criteria:** Admin can inspect live daily attendance, filter historical team logs, and safely preview/delete selected attendance records by IST date range and employee scope.
 
 ---
 
@@ -137,26 +137,26 @@
 
 ---
 
-## Phase 7: Work Tracking
+## Phase 7: Work Tracking (Task-Based UI & 7-Day TTL Retention)
 
-- **T7.1** — Build backend `POST /api/sessions/start` and `POST /api/sessions/:sessionId/stop` endpoints using server timestamps and server-computed `durationSeconds`.
-  - **Priority:** P0 | **Dependencies:** T3.3, T6.1, T1.4 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Starting creates `status: 'active'` with `startedAt`; stopping updates only the target `sessionId` to `completed` with accurate `endedAt` and `durationSeconds`.
-- **T7.2** — Implement pre-start Conflict Detection query/check (`websiteId` + `status == 'active'`) and `ConflictWarningModal.tsx` showing active teammate(s), `DB###` ID, work description, and elapsed time.
-  - **Priority:** P0 | **Dependencies:** T7.1 | **Status:** `[ ]` Not Started
+- **T7.1** — Implement Firestore Client SDK `workSessionService.ts` + hardened `firestore.rules` (`workSessions` + `workSessionLocks`) using `serverTimestamp()`, atomic duplicate-website lock prevention, and 7-day `expiresAt` TTL preparation (`null` while active; `+7 days` once stopped/completed).
+  - **Priority:** P0 | **Dependencies:** T3.3, T6.1, T1.4 | **Status:** `[~]` In Progress (Implemented & static lint/rules/build verified; awaiting manual `firestore.rules` publish, Firebase Console TTL policy activation, and live Firestore test)
+  - **Acceptance Criteria:** Starting creates `status: 'active'` with `expiresAt: null`; stopping updates only the target `sessionId` to `completed` with `expiresAt` set `+7 days` and releases its lock.
+- **T7.2** — Implement pre-start Conflict Detection query (`status == 'active'`) and `ConflictWarningModal.tsx` showing active teammate(s), `DB###` ID, work description, and `Active` status (task-based UI).
+  - **Priority:** P0 | **Dependencies:** T7.1 | **Status:** `[~]` In Progress (Implemented & build verified; awaiting live verification)
   - **Acceptance Criteria:** Starting on a website occupied by another employee opens the warning modal; user can Cancel or Continue Anyway to collaborate.
-- **T7.3** — Build `StartWorkSessionModal.tsx` / inline launcher allowing selection of any active website and entry of work description (3–500 chars), independent of attendance state.
-  - **Priority:** P0 | **Dependencies:** T6.3, T7.2 | **Status:** `[ ]` Not Started
+- **T7.3** — Build `StartWorkSessionModal.tsx` allowing selection of any active/maintenance website (excluding archived) and entry of work description (3–500 chars), independent of attendance state.
+  - **Priority:** P0 | **Dependencies:** T6.3, T7.2 | **Status:** `[~]` In Progress (Implemented & build verified; awaiting live verification)
   - **Acceptance Criteria:** Employee can start multiple concurrent sessions across different websites.
-- **T7.4** — Build `WorkSessionCard.tsx` with live `tabular-nums` elapsed timer and independent **Stop Session** button.
-  - **Priority:** P0 | **Dependencies:** T7.1 | **Status:** `[ ]` Not Started
+- **T7.4** — Build task-based `WorkSessionCard.tsx` (without elapsed timers or start/end time displays) and independent **Stop Session** button.
+  - **Priority:** P0 | **Dependencies:** T7.1 | **Status:** `[~]` In Progress (Implemented & build verified; awaiting live verification)
   - **Acceptance Criteria:** Stopping one session does not stop or reset other active sessions owned by the same employee.
-- **T7.5** — Build `EmployeeDashboardPage.tsx` combining `CheckInCard`, active work session launcher, active session cards grid, and quick team snapshot.
-  - **Priority:** P0 | **Dependencies:** T5.2, T7.3, T7.4 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Employees can manage their entire daily workflow from one clean dashboard.
-- **T7.6** — Build `MyWorkHistoryPage.tsx` displaying completed personal work sessions with date/website filters and pagination.
-  - **Priority:** P1 | **Dependencies:** T7.1, T3.4 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Displays website, description, IST start/end times, and formatted duration (`HH:MM:SS`).
+- **T7.5** — Build `EmployeeDashboardPage.tsx` and `AdminDashboardPage.tsx` Work Session Monitor combining `CheckInCard`, active task launcher, active task cards/table, and Admin stop control (task-based UI, zero timer/duration display).
+  - **Priority:** P0 | **Dependencies:** T5.2, T7.3, T7.4 | **Status:** `[~]` In Progress (Implemented & build verified; awaiting live verification)
+  - **Acceptance Criteria:** Employees and Admin manage active tasks cleanly without timer/duration clutter.
+- **T7.6** — Build task-based `MyWorkHistoryPage.tsx` displaying personal work sessions (`Date (IST)`, `Website`, `Task Description`, `Status`) with IST date/website/status filters and pagination (no duration summary card or start/end/duration columns).
+  - **Priority:** P1 | **Dependencies:** T7.1, T3.4 | **Status:** `[~]` In Progress (Implemented & build verified; awaiting live verification)
+  - **Acceptance Criteria:** Displays website, description, IST date, and status with clean filtering and pagination.
 
 ---
 

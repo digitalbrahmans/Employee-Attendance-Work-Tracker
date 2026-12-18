@@ -10,8 +10,8 @@
 
 The **Digital Brahmans – Employee Attendance & Work Tracker** follows a hybrid **Real-Time Client + Privileged Server** architecture:
 
-1. **Frontend (React SPA via Vite):** Connects directly to Firebase Auth for user sign-in and uses the Cloud Firestore Client SDK (`onSnapshot` and bounded queries) for low-latency real-time Team Activity updates, active work session timers, and read-only views governed by `firestore.rules`.
-2. **Backend (Node.js + Express in `server.ts`):** Serves the Vite dev/production app and exposes authenticated `/api/*` endpoints powered by the **Firebase Admin SDK**. Privileged operations—creating employee accounts, generating/editing sequential `DB`-prefixed Employee IDs, setting Custom Auth Claims (`role`), and server-authoritative `Asia/Kolkata` daily attendance check-ins—execute exclusively on the server.
+1. **Frontend (React SPA via Vite):** Connects directly to Firebase Auth for user sign-in and uses the Cloud Firestore Client SDK (`onSnapshot`, transactions, bounded queries, and `writeBatch`) for task-based work session tracking, Admin employee/website/attendance management, and real-time views governed by `firestore.rules`.
+2. **Backend (Node.js + Express in `server.ts` + Netlify Function `netlify/functions/api.ts`):** Serves `/api/health` and stateless Firebase ID Token verification (`/api/auth/session`, `/api/admin/status`) without requiring `firebase-admin` project IAM permissions.
 
 ---
 
@@ -72,9 +72,9 @@ flowchart TB
 
 ### 4.1 Directory Structure
 - `src/firebase/` (`config.ts`, `client.ts`, `firestoreErrors.ts`) — Initializes Firebase App, `getAuth(app)`, and `getFirestore(app, firebaseConfig.firestoreDatabaseId)` strictly from `import.meta.env.VITE_FIREBASE_*` (`employee-tracking-system-ff6aa`, `(default)` database), plus startup `testConnection()`.
-- `src/lib/timezone.ts` — `Asia/Kolkata` (`IST`) date key (`YYYY-MM-DD`), time display (`hh:mm A IST`), and duration formatter (`HH:MM:SS`).
-- `src/lib/firestoreErrors.ts` — Structured `OperationType`, `FirestoreErrorInfo`, and `handleFirestoreError()` helper.
-- `src/types/` — Shared TypeScript interfaces (`UserProfile`, `Website`, `AttendanceRecord`, `WorkSession`, `ConflictInfo`, `ApiResponse`).
+- `src/utils/timezone.ts` — `Asia/Kolkata` (`IST`) date key (`YYYY-MM-DD`), IST date display (`DD MMM YYYY`), and attendance/audit time display (`hh:mm A IST`). Work tracking UI omits elapsed timers and session durations in favor of task-based status views.
+- `src/firebase/firestoreErrors.ts` — Structured `OperationType`, `FirestoreErrorInfo`, and `handleFirestoreError()` helper.
+- `src/types/` — Shared TypeScript interfaces (`UserProfile`, `Website`, `AttendanceRecord`, `WorkSession`, `WorkSessionLock`, `ConflictMatch`, `ActivityLog`).
 - `src/contexts/AuthContext.tsx` — Tracks `firebaseUser`, `profile`, `role`, `authReady`, and sign-in/sign-out methods; blocks access if `profile.status !== 'active'`.
 - `src/hooks/` — Custom hooks (`useTeamActivity`, `useMySessions`, `useWebsites`, `useAttendance`, `useToast`).
 - `src/components/` — Reusable UI primitives (buttons, modals, conflict warning dialog, status badges, tables, skeletons) and layout shell (Sidebar, Header).
@@ -142,10 +142,11 @@ sequenceDiagram
 2. `employeeIds/{employeeId}` (atomic uniqueness & retired-ID lock documents, Admin-only in `firestore.rules`)
 3. `users/{uid}` (canonical employee and admin profiles)
 4. `websites/{websiteId}` (client websites registry)
-5. `attendance/{uid}_{YYYY-MM-DD}` (daily IST check-ins)
-6. `workSessions/{sessionId}` (concurrent website work sessions)
-7. `activityLogs/{logId}` (immutable Admin audit trail)
-8. `settings/{settingId}` (workspace configuration)
+5. `attendance/{uid}_{YYYY-MM-DD}` (daily IST check-ins; Admin-deletable under explicit range/employee workflow)
+6. `workSessions/{sessionId}` (concurrent task-based website work sessions with `expiresAt` TTL support)
+7. `workSessionLocks/{uid}_{websiteId}` (per-user/per-website duplicate active session guard with `expiresAt` TTL support)
+8. `activityLogs/{logId}` (immutable Admin audit trail for employee, website, and attendance deletion events)
+9. `settings/{settingId}` (workspace configuration)
 
 > **Security Rules & Auth Note:** Client `firestore.rules` enforce verified-email checks (`request.auth.token.email_verified == true`) and verify roles directly against `users/{uid}` (plus the verified initial Admin email `website.digitalbrahmans@gmail.com`). Active project is `employee-tracking-system-ff6aa` using the `(default)` Firestore database. Employee Auth accounts are created in Firebase Console and registered via Admin-only Firestore `runTransaction` over `counters/employeeId`, `employeeIds/{employeeId}`, `users/{uid}`, and `activityLogs`. Server-side `verifyIdToken` operates statelessly without requiring project IAM.
 
@@ -207,11 +208,32 @@ sequenceDiagram
 | `description` | `string` | Task summary (3–500 chars). |
 | `status` | `'active' \| 'completed'` | Session state. |
 | `dateKey` | `string` | `YYYY-MM-DD` in `Asia/Kolkata` when session started. |
-| `startedAt` | `Timestamp` | Server timestamp on creation. |
-| `endedAt` | `Timestamp \| null` | `null` while `active`; server timestamp when stopped. |
-| `durationSeconds` | `number` | `0` while `active`; `Math.max(0, round((endedAt - startedAt)/1000))` on stop. |
+| `startedAt` | `Timestamp` | Server timestamp on creation (retained internally; not displayed in Work Tracking UI). |
+| `endedAt` | `Timestamp \| null` | `null` while `active`; server timestamp when stopped (retained internally). |
+| `durationSeconds` | `number` | `0` while `active`; server-bounded integer on stop (retained internally). |
 | `createdAt` | `Timestamp` | Server timestamp. |
 | `updatedAt` | `Timestamp` | Server timestamp. |
+| `expiresAt` | `Timestamp \| null` | `null` while `active` (never expires); `+7 days` once `completed` for Firestore TTL cleanup. |
+
+#### `workSessionLocks/{uid}_{websiteId}`
+| Field | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `id` | `string` | Deterministic `${uid}_${websiteId}` lock ID. |
+| `uid` | `string` | Employee Auth UID. |
+| `websiteId` | `string` | Website ID. |
+| `sessionId` | `string` | Active `workSessions` ID while `active == true`; `""` when released. |
+| `active` | `boolean` | Prevents duplicate concurrent sessions by the same employee on the same website. |
+| `updatedAt` | `Timestamp` | Server timestamp. |
+| `expiresAt` | `Timestamp \| null` | `null` while `active == true`; `+7 days` once released (`active == false`) for Firestore TTL cleanup. |
+
+### 7.2.1 7-Day Data Retention & Firestore TTL Architecture
+- **Why Firestore TTL (`expiresAt`) vs Server/Client Cleanup:** Netlify Functions (`netlify/functions/api.ts`) are HTTP request handlers and `firebase-admin` lacks project IAM (`roles/datastore.user`) on `employee-tracking-system-ff6aa`, while client-side global deletion across all users would violate least-privilege boundaries. Cloud Firestore's native **Time-to-Live (TTL)** policy deletes expired documents server-side with zero IAM changes and zero paid scheduler infrastructure once configured in Firebase Console.
+- **Retention Classification Matrix:**
+  - **7-Day Auto-Cleanup Eligible (requires Firebase Console TTL policy on `expiresAt`):** `workSessions` where `status == 'completed'` (`expiresAt` set +7 days on stop) and `workSessionLocks` where `active == false` (`expiresAt` set +7 days on release).
+  - **Protected Live Operational State:** `workSessions` with `status == 'active'` and `workSessionLocks` with `active == true` write `expiresAt: null`, which Firestore TTL ignores.
+  - **Never Auto-Deleted:** `users`, Firebase Auth accounts, `counters/employeeId`, `employeeIds`, `websites`, `settings`, `attendance` (deleted only by explicit Admin action), and `activityLogs` (contains only Admin security/administrative audit events: `employee_*`, `website_*`, `attendance_deleted`).
+- **Pre-TTL Legacy Limitation:** Historical `workSessions` / `workSessionLocks` written before `expiresAt` existed lack the field and are not removed by Firestore TTL automatically.
+- **Manual Firebase Console Setup Required:** Enable Firestore TTL policies on collection group `workSessions` (field `expiresAt`) and `workSessionLocks` (field `expiresAt`), and publish the updated `firestore.rules`.
 
 ### 7.3 Required Composite Indexes
 - `workSessions`: `(uid ASC, status ASC, startedAt DESC)` — employee active & completed sessions.
@@ -254,11 +276,12 @@ All endpoints (except `/api/health`) require `Authorization: Bearer <Firebase ID
    - Persist updated `lastNumber` on `counters/employeeId`.
 4. Create Auth user + custom claims (`role`, `employeeId`) + `users/{uid}` document. If Auth creation succeeds but Firestore user write fails, roll back Auth user so no orphaned accounts remain.
 
-### 9.2 Attendance Flow (Check-In Only)
+### 9.2 Attendance Flow (Check-In Only + Admin Manual Deletion)
 1. User clicks **Check In Now** on the dashboard, Attendance page, or Header quick action.
 2. Client `attendanceService.checkInToday()` validates active status (`status === 'active'`) and profile fields, computes `dateKey` in `Asia/Kolkata` (`YYYY-MM-DD`), and assigns deterministic `docId = "${uid}_${dateKey}"`.
 3. Client writes `attendance/{docId}` with `serverTimestamp()` (`checkedInAt`) and exact 7-field schema (`id`, `uid`, `employeeId`, `employeeName`, `dateKey`, `checkedInAt`, `timezone`). `firestore.rules` verifies `isIstDateKeyForTimestamp(incoming().dateKey, request.time)`, `incoming().checkedInAt == request.time`, and blocks duplicate/non-admin updates (`allow update: if isAdmin()`).
-4. Real-time `onSnapshot` listeners (`TodayAttendanceProvider` and Admin `subscribeToAdminAttendanceByDate`) immediately reflect Checked-In status and IST time, re-subscribing automatically on `00:00 Asia/Kolkata` rollover. *(Optional Express `/api/attendance/check-in` endpoint remains deferred until runtime IAM permissions are provisioned for `firebase-admin`.)*
+4. Real-time `onSnapshot` listeners (`TodayAttendanceProvider` and Admin `subscribeToAdminAttendanceByDate`) immediately reflect Checked-In status and IST time, re-subscribing automatically on `00:00 Asia/Kolkata` rollover.
+5. **Admin Manual Attendance Deletion:** Inside `AdminAttendanceDashboard`, Admin opens `DeleteAttendanceModal`, chooses `From Date` / `To Date` (IST) and `All Employees` or selected employees, runs a read-only preview (`previewAttendanceForDeletion`), confirms exact count, and deletes only the previewed `attendance` docs via bounded `writeBatch` (`<= 400` deletes/batch) + minimal-PII `activityLogs` audit write (`attendance_deleted`).
 
 ### 9.3 Work Session Lifecycle & Conflict Detection
 

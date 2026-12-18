@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  Briefcase,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Play,
   RefreshCw,
   Search,
@@ -22,14 +22,10 @@ import {
 import { ROUTES } from '@/src/constants/routes';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useIstClock } from '@/src/hooks/useIstClock';
-import { useLiveWorkTicker } from '@/src/hooks/useLiveWorkTicker';
 import { useWebsites } from '@/src/hooks/useWebsites';
-import {
-  computeElapsedSeconds,
-  fetchMyWorkHistory,
-} from '@/src/services/workSessionService';
+import { fetchMyWorkHistory } from '@/src/services/workSessionService';
 import type { WorkSession, WorkSessionStatus } from '@/src/types';
-import { formatDuration, formatISTDate, formatISTTime } from '@/src/utils/timezone';
+import { formatISTDate } from '@/src/utils/timezone';
 
 type StatusFilter = 'all' | WorkSessionStatus;
 
@@ -75,12 +71,6 @@ export function MyWorkHistoryPage() {
   useEffect(() => {
     void loadHistory();
   }, [loadHistory]);
-
-  const hasActiveInList = useMemo(
-    () => sessions.some((session) => session.status === 'active'),
-    [sessions],
-  );
-  const nowMs = useLiveWorkTicker(hasActiveInList);
 
   const websiteOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -143,20 +133,14 @@ export function MyWorkHistoryPage() {
   }, [filteredSessions, safePage]);
 
   const summaryStats = useMemo(() => {
-    let totalSeconds = 0;
     const distinctWebsites = new Set<string>();
     for (const session of filteredSessions) {
       distinctWebsites.add(session.websiteId);
-      totalSeconds +=
-        session.status === 'active'
-          ? computeElapsedSeconds(session.startedAt, nowMs)
-          : Math.max(0, session.durationSeconds);
     }
     return {
-      totalSeconds,
       websiteCount: distinctWebsites.size,
     };
-  }, [filteredSessions, nowMs]);
+  }, [filteredSessions]);
 
   const resetFilters = () => {
     setFromDate('');
@@ -175,7 +159,7 @@ export function MyWorkHistoryPage() {
     <div className="space-y-6">
       <PageHeader
         title="My Work History"
-        description="Personal website work sessions with IST timestamps and tracked durations."
+        description="Personal website work tasks and session log (Asia/Kolkata)."
         actions={
           <>
             <Link to={ROUTES.employeeDashboard}>
@@ -195,7 +179,7 @@ export function MyWorkHistoryPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card padding="sm">
           <p className="text-xs font-medium text-slate-500">Sessions Shown</p>
           {loading ? (
@@ -203,16 +187,6 @@ export function MyWorkHistoryPage() {
           ) : (
             <p className="mt-1 font-mono text-2xl font-semibold text-slate-900 tabular-nums">
               {filteredSessions.length}
-            </p>
-          )}
-        </Card>
-        <Card padding="sm">
-          <p className="text-xs font-medium text-slate-500">Total Tracked Duration</p>
-          {loading ? (
-            <Skeleton className="mt-1.5 h-7 w-28" />
-          ) : (
-            <p className="mt-1 font-mono text-2xl font-semibold text-slate-900 tabular-nums">
-              {formatDuration(summaryStats.totalSeconds)}
             </p>
           )}
         </Card>
@@ -331,7 +305,7 @@ export function MyWorkHistoryPage() {
             </div>
           ) : filteredSessions.length === 0 ? (
             <EmptyState
-              icon={<Clock className="h-5 w-5" strokeWidth={1.75} />}
+              icon={<Briefcase className="h-5 w-5" strokeWidth={1.75} />}
               title={
                 sessions.length === 0
                   ? 'No work sessions recorded yet'
@@ -339,7 +313,7 @@ export function MyWorkHistoryPage() {
               }
               description={
                 sessions.length === 0
-                  ? 'Start a website work session from your Employee Dashboard to begin tracking time.'
+                  ? 'Start a website work session from your Employee Dashboard to log your tasks.'
                   : 'Adjust your IST date range, website, status, or search filter.'
               }
               action={
@@ -365,91 +339,57 @@ export function MyWorkHistoryPage() {
                       <th scope="col" className="px-4 py-3">Date (IST)</th>
                       <th scope="col" className="px-4 py-3">Website</th>
                       <th scope="col" className="px-4 py-3">Task Description</th>
-                      <th scope="col" className="px-4 py-3">Start (IST)</th>
-                      <th scope="col" className="px-4 py-3">End (IST)</th>
-                      <th scope="col" className="px-4 py-3">Duration</th>
                       <th scope="col" className="px-4 py-3">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 bg-white text-sm text-slate-700">
-                    {paginatedSessions.map((session) => {
-                      const durationSec =
-                        session.status === 'active'
-                          ? computeElapsedSeconds(session.startedAt, nowMs)
-                          : session.durationSeconds;
-                      return (
-                        <tr key={session.id} className="hover:bg-slate-50/70">
-                          <td className="px-4 py-3 font-mono text-xs text-slate-800 tabular-nums whitespace-nowrap">
-                            {formatISTDate(session.startedAt)}
-                          </td>
-                          <td className="px-4 py-3 font-semibold text-slate-900">
-                            {getWebsiteLabel(session.websiteId, session.websiteName)}
-                          </td>
-                          <td className="max-w-md px-4 py-3 text-slate-600 break-words">
-                            {session.description}
-                          </td>
-                          <td className="px-4 py-3 font-mono text-xs text-slate-600 tabular-nums whitespace-nowrap">
-                            {formatISTTime(session.startedAt)}
-                          </td>
-                          <td className="px-4 py-3 font-mono text-xs text-slate-600 tabular-nums whitespace-nowrap">
-                            {session.endedAt ? formatISTTime(session.endedAt) : 'In Progress'}
-                          </td>
-                          <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-900 tabular-nums whitespace-nowrap">
-                            {formatDuration(durationSec)}
-                          </td>
-                          <td className="px-4 py-3 whitespace-nowrap">
-                            <StatusBadge
-                              tone={session.status === 'active' ? 'working' : 'completed'}
-                              label={session.status === 'active' ? 'Active' : 'Completed'}
-                            />
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {paginatedSessions.map((session) => (
+                      <tr key={session.id} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3 font-mono text-xs text-slate-800 tabular-nums whitespace-nowrap">
+                          {formatISTDate(session.startedAt)}
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">
+                          {getWebsiteLabel(session.websiteId, session.websiteName)}
+                        </td>
+                        <td className="max-w-lg px-4 py-3 text-slate-600 break-words">
+                          {session.description}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <StatusBadge
+                            tone={session.status === 'active' ? 'working' : 'completed'}
+                            label={session.status === 'active' ? 'Active' : 'Completed'}
+                          />
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
 
               <div className="space-y-3 md:hidden">
-                {paginatedSessions.map((session) => {
-                  const durationSec =
-                    session.status === 'active'
-                      ? computeElapsedSeconds(session.startedAt, nowMs)
-                      : session.durationSeconds;
-                  return (
-                    <div
-                      key={session.id}
-                      className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-slate-900">
-                            {getWebsiteLabel(session.websiteId, session.websiteName)}
-                          </p>
-                          <p className="mt-0.5 font-mono text-xs text-slate-500 tabular-nums">
-                            {formatISTDate(session.startedAt)}
-                          </p>
-                        </div>
-                        <StatusBadge
-                          tone={session.status === 'active' ? 'working' : 'completed'}
-                          label={session.status === 'active' ? 'Active' : 'Completed'}
-                        />
+                {paginatedSessions.map((session) => (
+                  <div
+                    key={session.id}
+                    className="rounded-xl border border-slate-200 bg-white p-4 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-900">
+                          {getWebsiteLabel(session.websiteId, session.websiteName)}
+                        </p>
+                        <p className="mt-0.5 font-mono text-xs text-slate-500 tabular-nums">
+                          {formatISTDate(session.startedAt)}
+                        </p>
                       </div>
-
-                      <p className="text-xs text-slate-600 break-words">{session.description}</p>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 font-mono text-xs text-slate-600 tabular-nums">
-                        <span>
-                          {formatISTTime(session.startedAt)} →{' '}
-                          {session.endedAt ? formatISTTime(session.endedAt) : 'Active'}
-                        </span>
-                        <span className="font-semibold text-slate-900">
-                          {formatDuration(durationSec)}
-                        </span>
-                      </div>
+                      <StatusBadge
+                        tone={session.status === 'active' ? 'working' : 'completed'}
+                        label={session.status === 'active' ? 'Active' : 'Completed'}
+                      />
                     </div>
-                  );
-                })}
+
+                    <p className="text-xs text-slate-600 break-words">{session.description}</p>
+                  </div>
+                ))}
               </div>
 
               {totalPages > 1 ? (

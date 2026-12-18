@@ -72,6 +72,7 @@ export interface WorkSession {
   durationSeconds: number;
   createdAt?: TimestampLike | Date | string | null;
   updatedAt?: TimestampLike | Date | string | null;
+  expiresAt?: TimestampLike | Date | string | null;
 }
 
 export interface WorkSessionLock {
@@ -81,6 +82,7 @@ export interface WorkSessionLock {
   sessionId: string;
   active: boolean;
   updatedAt?: TimestampLike | Date | string | null;
+  expiresAt?: TimestampLike | Date | string | null;
 }
 
 export interface ConflictMatch {
