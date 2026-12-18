@@ -14,10 +14,10 @@
 | Phase | Milestone Name | Total Tasks | Completed | In Progress | Blocked | Not Started | Progress |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Phase 1** | Project Setup | 4 | 4 | 0 | 0 | 0 | 100% |
-| **Phase 2** | Firebase Setup | 4 | 2 | 2 | 0 | 0 | 50% |
-| **Phase 3** | Authentication & Authorization | 5 | 4 | 1 | 0 | 0 | 80% |
-| **Phase 4** | Employee Management | 5 | 2 | 2 | 1 | 0 | 40% |
-| **Phase 5** | Attendance System | 4 | 3 | 1 | 0 | 0 | 75% |
+| **Phase 2** | Firebase Setup | 4 | 4 | 0 | 0 | 0 | 100% |
+| **Phase 3** | Authentication & Authorization | 5 | 5 | 0 | 0 | 0 | 100% |
+| **Phase 4** | Employee Management | 5 | 3 | 1 | 1 | 0 | 60% |
+| **Phase 5** | Attendance System | 4 | 4 | 0 | 0 | 0 | 100% |
 | **Phase 6** | Website Management | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 7** | Work Tracking | 6 | 0 | 0 | 0 | 6 | 0% |
 | **Phase 8** | Real-Time Team Activity | 4 | 0 | 0 | 0 | 4 | 0% |
@@ -25,7 +25,7 @@
 | **Phase 10** | UI Polish & Responsive Design | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 11** | Security Testing | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 12** | Deployment | 3 | 0 | 0 | 0 | 3 | 0% |
-| **Total** | **All Phases** | **51** | **15** | **6** | **1** | **29** | **29%** |
+| **Total** | **All Phases** | **51** | **20** | **1** | **1** | **29** | **39%** |
 
 ---
 
@@ -49,7 +49,7 @@
 ## Phase 2: Firebase Setup
 
 - **T2.1** — Configure Firebase Authentication and Cloud Firestore (`employee-tracking-system-ff6aa`, `(default)` database) strictly via `VITE_FIREBASE_*` environment variables.
-  - **Priority:** P0 | **Dependencies:** T1.2 | **Status:** `[~]` In Progress (Client & server aligned to `employee-tracking-system-ff6aa` and `(default)` database; awaiting live Firebase Console Email/Password check & rules publish)
+  - **Priority:** P0 | **Dependencies:** T1.2 | **Status:** `[x]` Completed (Live-verified on `employee-tracking-system-ff6aa` with Email/Password auth and `(default)` Firestore)
   - **Acceptance Criteria:** Client `VITE_FIREBASE_*` and server `firebaseAdmin.ts` both target `employee-tracking-system-ff6aa`; public signup is disabled in app UI.
 - **T2.2** — Create `firebase-blueprint.json` defining entities (`UserProfile`, `Website`, `AttendanceRecord`, `WorkSession`, `EmployeeCounter`, `EmployeeIdLock`, `ActivityLog`, `WorkspaceSetting`) and collection paths.
   - **Priority:** P0 | **Dependencies:** T2.1 | **Status:** `[x]` Completed
@@ -58,7 +58,7 @@
   - **Priority:** P0 | **Dependencies:** T2.1 | **Status:** `[x]` Completed
   - **Acceptance Criteria:** Client connects to `employee-tracking-system-ff6aa` `(default)` Firestore; server `firebase-admin` verifies ID tokens against `employee-tracking-system-ff6aa`.
 - **T2.4** — Author, lint (`@firebase/eslint-plugin-security-rules`), and prepare `firestore.rules` with `website.digitalbrahmans@gmail.com` as initial Admin.
-  - **Priority:** P0 | **Dependencies:** T2.2, T2.3 | **Status:** `[~]` In Progress (ESLint clean; awaiting manual review & deployment to `employee-tracking-system-ff6aa` in Firebase Console)
+  - **Priority:** P0 | **Dependencies:** T2.2, T2.3 | **Status:** `[x]` Completed (ESLint clean and published to `employee-tracking-system-ff6aa`)
   - **Acceptance Criteria:** Zero ESLint security rule errors; rules published to `employee-tracking-system-ff6aa`.
 
 ---
@@ -78,7 +78,7 @@
   - **Priority:** P0 | **Dependencies:** T3.1, T3.2 | **Status:** `[x]` Completed
   - **Acceptance Criteria:** Employees cannot navigate to Admin routes; sidebar shows role-appropriate navigation items.
 - **T3.5** — Provide secure initial Admin bootstrap procedure (idempotent `DB001` admin profile creation on verified `website.digitalbrahmans@gmail.com` sign-in, guarded by `firestore.rules`).
-  - **Priority:** P0 | **Dependencies:** T3.3 | **Status:** `[~]` In Progress (Code and Firestore rules aligned to `website.digitalbrahmans@gmail.com`; awaiting live Admin login smoke test after rules deployment)
+  - **Priority:** P0 | **Dependencies:** T3.3 | **Status:** `[x]` Completed (Live-verified: `DB001` Admin bootstrap and sign-in working on `employee-tracking-system-ff6aa`)
   - **Acceptance Criteria:** First Admin account (`website.digitalbrahmans@gmail.com`) can log in with `role: 'admin'` and manage the workspace.
 
 ---
@@ -86,10 +86,10 @@
 ## Phase 4: Employee Management (Client SDK + Rules Adaptation)
 
 - **T4.1** — Implement atomic sequential `DB001`, `DB002`, ... ID generation and employee profile creation (`createEmployeeProfile` in `src/services/employeeService.ts`) using Firestore `runTransaction` over `counters/employeeId`, `employeeIds/{employeeId}`, `users/{uid}`, and `activityLogs` (Admin creates Auth user manually in Firebase Console and registers UID in app).
-  - **Priority:** P0 | **Dependencies:** T3.3 | **Status:** `[~]` In Progress (Implemented & build/rules-lint verified; awaiting live Firebase Console Admin + employee account smoke test)
+  - **Priority:** P0 | **Dependencies:** T3.3 | **Status:** `[x]` Completed (Live-verified: `DB002` created using manual Firebase Auth UID workflow, email verified, and signed in cleanly)
   - **Acceptance Criteria:** Sequential `DB###` IDs never collide or reuse retired IDs; Admin remains logged in; non-admins are blocked by `firestore.rules`.
 - **T4.2** — Implement `updateEmployeeProfile` and `updateEmployeeAccountStatus` (`src/services/employeeService.ts`) enabling Admin to edit name, email, phone number, designation, status, and Employee ID (enforcing `^DB\d{3,}$`, uniqueness, and retired-ID protection).
-  - **Priority:** P0 | **Dependencies:** T4.1 | **Status:** `[~]` In Progress (Implemented & build/rules-lint verified; awaiting live Firebase smoke test)
+  - **Priority:** P0 | **Dependencies:** T4.1 | **Status:** `[~]` In Progress (Implemented & build/rules-lint verified; awaiting live edit/deactivation smoke test)
   - **Acceptance Criteria:** Duplicate/retired or malformed Employee IDs are rejected; deactivation blocks future sign-in, active sessions, and Firestore reads/writes while preserving historical records.
 - **T4.3** — Backend Admin SDK password reset / Auth email sync (`POST /api/admin/employees/:uid/reset-password` and `auth.updateUser`).
   - **Priority:** P1 | **Dependencies:** T4.1 | **Status:** `[!]` Blocked / Deferred (Requires verified runtime IAM permissions for `firebase-admin`; manage Auth passwords/emails in Firebase Console)
@@ -106,16 +106,16 @@
 ## Phase 5: Attendance System (Client SDK + Published Rules)
 
 - **T5.1** — Implement daily IST attendance service (`src/services/attendanceService.ts`) atomically creating `attendance/{uid}_{dateKey}` (`Asia/Kolkata`) using `serverTimestamp()`, exact 7-field schema validation matching published `firestore.rules`, and race-safe duplicate detection.
-  - **Priority:** P0 | **Dependencies:** T3.3, T1.4 | **Status:** `[~]` In Progress (Implemented via Client SDK + published `firestore.rules` because runtime lacks `firebase-admin` IAM; build & type-check verified; awaiting live Firebase Admin & Employee smoke test)
+  - **Priority:** P0 | **Dependencies:** T3.3, T1.4 | **Status:** `[x]` Completed (Live-verified: `DB002` daily IST Check-In and duplicate Check-In prevention working on `employee-tracking-system-ff6aa`; Express endpoint deferred because runtime lacks `firebase-admin` IAM)
   - **Acceptance Criteria:** First check-in of the IST day succeeds; repeat attempt same IST day is blocked with a clear timestamped message; no check-out is created (per `prd.md` & `firestore.rules`).
 - **T5.2** — Build `CheckInCard.tsx`, `TodayAttendanceProvider` (`src/contexts/AttendanceContext.tsx`), and `useTodayAttendance` hook for the Employee Dashboard (`EmployeeDashboardPage.tsx`) and `Header.tsx` quick indicator.
-  - **Priority:** P0 | **Dependencies:** T5.1, T3.1 | **Status:** `[x]` Completed
+  - **Priority:** P0 | **Dependencies:** T5.1, T3.1 | **Status:** `[x]` Completed (Live-verified)
   - **Acceptance Criteria:** Reflects real-time Checked-In status and exact IST timestamp; re-subscribes cleanly at `00:00 Asia/Kolkata` rollover.
 - **T5.3** — Build `EmployeeAttendanceHistory.tsx` and Employee view in `AttendancePage.tsx` showing personal attendance history (`Asia/Kolkata` date, check-in time, status) with IST date range filters and pagination.
-  - **Priority:** P1 | **Dependencies:** T5.2 | **Status:** `[x]` Completed
+  - **Priority:** P1 | **Dependencies:** T5.2 | **Status:** `[x]` Completed (Live-verified)
   - **Acceptance Criteria:** Displays accurate historical records scoped via `where('uid', '==', uid)` ordered newest first.
 - **T5.4** — Build `AdminAttendanceDashboard.tsx` and Admin view in `AttendancePage.tsx` with live Daily Overview (Checked In + Not Checked In breakdown), Date Range Logs (`Asia/Kolkata`), employee/status/search filters, and pagination.
-  - **Priority:** P1 | **Dependencies:** T5.1, T3.4 | **Status:** `[x]` Completed
+  - **Priority:** P1 | **Dependencies:** T5.1, T3.4 | **Status:** `[x]` Completed (Live-verified: Admin Team Attendance Dashboard displays `DB002` attendance in real time)
   - **Acceptance Criteria:** Admin can inspect live daily attendance and filter historical team logs by IST date range, employee, status, and search query.
 
 ---

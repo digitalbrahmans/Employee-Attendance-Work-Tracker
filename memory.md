@@ -107,19 +107,17 @@
   - Built Admin-only `EmployeesPage.tsx` (responsive desktop table + mobile cards, search, status filter, sorting, pagination, skeletons, empty/error states), `CreateEmployeeModal.tsx`, `EditEmployeeModal.tsx`, `ToggleEmployeeStatusModal.tsx`, and `EmployeeProfilePage.tsx` (`/employees/:uid`).
   - Hardened `AuthContext.tsx` with a live `onSnapshot` listener on `users/{uid}` for immediate client sign-out when deactivated and automatic `sendEmailVerification` delivery on first unverified manual login attempt.
 
-- **Phase 5 (Attendance Management Module) Implemented:**
+- **Phase 5 (Attendance Management Module) Completed & Live-Verified (`employee-tracking-system-ff6aa`):**
   - Implemented `src/services/attendanceService.ts` (`AttendanceServiceError`, `getUserAttendanceForDate`, `checkInToday`, `subscribeToTodayAttendance`, `fetchMyAttendanceHistory`, `subscribeToAdminAttendanceByDate`, `fetchAdminAttendanceByRange`) strictly aligned with published `firestore.rules` (7-field whitelist, `${uid}_${dateKey}` ID, `serverTimestamp()`, `Asia/Kolkata` `dateKey`).
   - Implemented `TodayAttendanceProvider` (`src/contexts/AttendanceContext.tsx`) and `useTodayAttendance` hook (`src/hooks/useTodayAttendance.ts`), mounted in `AppShell.tsx`, with automatic listener re-subscription on `00:00 Asia/Kolkata` date rollover.
   - Built `CheckInCard.tsx`, wired live Check-In into `EmployeeDashboardPage.tsx`, and added the Header quick Check-In indicator/action in `Header.tsx`.
   - Built `EmployeeAttendanceHistory.tsx` (personal attendance query scoped via `where('uid', '==', uid)`, IST `From`/`To` date filters, responsive desktop table + mobile cards, pagination).
   - Built `AdminAttendanceDashboard.tsx` (live Daily Overview showing both Checked In and Not Checked In active employees + Date Range Logs with employee, status, and search filters + pagination) and wired both Admin (`Team Attendance` / `My Attendance` tabs) and Employee views into `AttendancePage.tsx`.
+  - **Live Manual Verification Passed:** Verified `DB001` Admin bootstrap and sign-in, `DB002` employee creation via manual Firebase Auth UID workflow, employee email verification & login, employee daily IST Check-In, duplicate Check-In prevention, and real-time visibility of `DB002` attendance in the Admin Team Attendance Dashboard.
 
 ### Pending Work
-- **Manual Firebase Console / Browser Smoke Testing for Phase 5 (`employee-tracking-system-ff6aa`):**
-  1. Test Employee daily check-in, duplicate check-in protection, header quick badge, and personal attendance history with a verified active employee account.
-  2. Test Admin Daily Overview, Date Range Logs, filters, and Admin personal check-in (`My Attendance` tab).
-  3. Verify `PERMISSION_DENIED` blocking for deactivated employee accounts (`status: 'inactive'`).
-- Phases 6 through 12 (`T6.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started`.
+- Live smoke test of employee edit / deactivation (`T4.2`) when needed.
+- Phases 6 through 12 (`T6.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started`. Next up: **Phase 6 — Website Management (`T6.1`–`T6.4`)**.
 
 ---
 
