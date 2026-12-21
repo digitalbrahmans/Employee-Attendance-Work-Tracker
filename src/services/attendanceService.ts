@@ -1,5 +1,6 @@
 import {
   doc,
+  getDoc,
   getDocs,
   limit,
   onSnapshot,
@@ -126,21 +127,31 @@ export async function checkInToday(actor: UserProfile): Promise<AttendanceRecord
     );
   }
 
+  const now = serverTimestamp();
+  const normalizedEmployeeId = actor.employeeId.trim().toUpperCase();
+  const trimmedName = actor.name.trim();
+  const trimmedDesignation = (actor.designation ?? '').trim();
+
   const payload = {
     id: attendanceId,
     uid: actor.uid,
-    employeeId: actor.employeeId.trim().toUpperCase(),
-    employeeName: actor.name.trim(),
+    employeeId: normalizedEmployeeId,
+    employeeName: trimmedName,
     dateKey,
-    checkedInAt: serverTimestamp(),
+    checkedInAt: now,
     timezone: COMPANY_TIMEZONE,
   };
+
+  const presenceRef = firebaseService.teamPresenceDoc(actor.uid);
 
   try {
     if (actor.role === 'admin') {
       // Admin can safely run a transaction with get() to avoid overwriting via allow update on race.
       await runTransaction(db, async (transaction) => {
-        const snap = await transaction.get(attendanceRef);
+        const [snap, presenceSnap] = await Promise.all([
+          transaction.get(attendanceRef),
+          transaction.get(presenceRef),
+        ]);
         if (snap.exists()) {
           const existing = snap.data() as AttendanceRecord;
           throw new AttendanceServiceError(
@@ -149,11 +160,53 @@ export async function checkInToday(actor: UserProfile): Promise<AttendanceRecord
           );
         }
         transaction.set(attendanceRef, payload);
+
+        if (presenceSnap.exists()) {
+          transaction.update(presenceRef, {
+            todayDateKey: dateKey,
+            checkedInAt: now,
+            updatedAt: now,
+          });
+        } else {
+          transaction.set(presenceRef, {
+            uid: actor.uid,
+            employeeId: normalizedEmployeeId,
+            name: trimmedName,
+            designation: trimmedDesignation,
+            status: actor.status,
+            todayDateKey: dateKey,
+            checkedInAt: now,
+            updatedAt: now,
+          });
+        }
       });
     } else {
       // Non-admin employees cannot get() a non-existent attendance doc under existing().uid rules,
-      // so we invoke setDoc (create) directly after the query check above.
-      await setDoc(attendanceRef, payload);
+      // so we read teamPresence (allowed by rules) and commit both attendance + teamPresence atomically.
+      const presenceSnap = await getDoc(presenceRef);
+      const batch = writeBatch(db);
+      batch.set(attendanceRef, payload);
+
+      if (presenceSnap.exists()) {
+        batch.update(presenceRef, {
+          todayDateKey: dateKey,
+          checkedInAt: now,
+          updatedAt: now,
+        });
+      } else {
+        batch.set(presenceRef, {
+          uid: actor.uid,
+          employeeId: normalizedEmployeeId,
+          name: trimmedName,
+          designation: trimmedDesignation,
+          status: 'active',
+          todayDateKey: dateKey,
+          checkedInAt: now,
+          updatedAt: now,
+        });
+      }
+
+      await batch.commit();
     }
   } catch (error) {
     if (error instanceof AttendanceServiceError) {

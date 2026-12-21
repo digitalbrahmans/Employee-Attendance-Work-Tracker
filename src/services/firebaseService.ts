@@ -12,6 +12,7 @@ import { getFirestoreDb, handleFirestoreError, OperationType } from '@/src/fireb
 import type {
   ActivityLog,
   AttendanceRecord,
+  TeamPresence,
   UserProfile,
   Website,
   WorkSession,
@@ -32,6 +33,12 @@ export const firebaseService = {
   },
   userDoc(uid: string): DocumentReference<UserProfile> {
     return doc(requireFirestoreDb(), FIRESTORE_COLLECTIONS.users, uid) as DocumentReference<UserProfile>;
+  },
+  teamPresenceCollection(): CollectionReference<TeamPresence> {
+    return collection(requireFirestoreDb(), FIRESTORE_COLLECTIONS.teamPresence) as CollectionReference<TeamPresence>;
+  },
+  teamPresenceDoc(uid: string): DocumentReference<TeamPresence> {
+    return doc(requireFirestoreDb(), FIRESTORE_COLLECTIONS.teamPresence, uid) as DocumentReference<TeamPresence>;
   },
   counterDoc(counterId: string) {
     return doc(requireFirestoreDb(), FIRESTORE_COLLECTIONS.counters, counterId);
@@ -140,10 +147,12 @@ export const firebaseService = {
           });
         }
 
+        const resolvedName = safeName.length >= 2 ? safeName : 'Agency Admin';
+
         transaction.set(userRef, {
           uid: params.uid,
           employeeId: 'DB001',
-          name: safeName.length >= 2 ? safeName : 'Agency Admin',
+          name: resolvedName,
           email: normalizedEmail,
           phoneNumber: '',
           role: 'admin',
@@ -152,6 +161,17 @@ export const firebaseService = {
           createdAt: now,
           updatedAt: now,
           createdBy: params.uid,
+        });
+
+        transaction.set(this.teamPresenceDoc(params.uid), {
+          uid: params.uid,
+          employeeId: 'DB001',
+          name: resolvedName,
+          designation: 'Agency Admin',
+          status: 'active',
+          todayDateKey: '',
+          checkedInAt: null,
+          updatedAt: now,
         });
       });
 

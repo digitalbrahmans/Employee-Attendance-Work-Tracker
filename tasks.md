@@ -20,12 +20,14 @@
 | **Phase 5** | Attendance System | 4 | 4 | 0 | 0 | 0 | 100% |
 | **Phase 6** | Website Management | 4 | 2 | 2 | 0 | 0 | 50% |
 | **Phase 7** | Work Tracking (Task-Based + Retention Prep) | 6 | 0 | 6 | 0 | 0 | 0% |
-| **Phase 8** | Real-Time Team Activity | 4 | 0 | 0 | 0 | 4 | 0% |
+| **Phase 8** | Real-Time Team Activity | 4 | 0 | 4 | 0 | 0 | 0% |
 | **Phase 9** | Reports & CSV Export | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 10** | UI Polish & Responsive Design | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 11** | Security Testing | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 12** | Deployment | 3 | 0 | 0 | 0 | 3 | 0% |
-| **Total** | **All Phases** | **51** | **22** | **9** | **1** | **19** | **43%** |
+| **Total** | **All Phases** | **51** | **22** | **13** | **1** | **15** | **43%** |
+
+> **Audit Note:** Phases 1–8 core implementation is in place in the codebase (except T4.3 deferred for IAM). Only live Firebase/browser-verified tasks carry `[x]`. Tasks implemented in code and verified with static lint/rules/build checks (`T4.2`, `T6.1`, `T6.4`, `T7.1`–`T7.6`, `T8.1`–`T8.4`) remain `[~]` until updated `firestore.rules` are manually published and tested live with `DB001` and `DB002`. Any further Data Cleanup, Manual Deletion, Automatic Deletion, or 7-Day Retention work is postponed to a future phase.
 
 ---
 
@@ -162,18 +164,18 @@
 
 ## Phase 8: Real-Time Team Activity
 
-- **T8.1** — Build `useTeamActivity` hook subscribing to active `users`, today's IST `attendance`, and `active` `workSessions` via Firestore `onSnapshot` (with IST midnight rollover refresh).
-  - **Priority:** P0 | **Dependencies:** T4.1, T5.1, T7.1 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Cleanly combines team state (`Working`, `Available`, `Not Checked In`) with zero memory leaks on unmount.
-- **T8.2** — Build `TeamActivityPage.tsx` accessible to all authenticated employees and Admin, displaying Employee Name, `DB###` ID, Attendance Status, Availability, Current Websites, and Active Work Descriptions.
-  - **Priority:** P0 | **Dependencies:** T8.1 | **Status:** `[ ]` Not Started
+- **T8.1** — Build non-PII `teamPresence/{uid}` projection (`teamPresenceService.ts`, hardened `firestore.rules`, atomic sync in `firebaseService.ts`, `employeeService.ts`, `attendanceService.ts`, and `AttendanceContext.tsx`) plus `useTeamActivity` hook (`src/hooks/useTeamActivity.ts`) subscribing to active `teamPresence` and `active` `workSessions` via Firestore `onSnapshot` (with IST midnight rollover refresh).
+  - **Priority:** P0 | **Dependencies:** T4.1, T5.1, T7.1 | **Status:** `[~]` In Progress (Implemented & lint/rules/build verified; awaiting manual `firestore.rules` publish and live Firestore multi-user test)
+  - **Acceptance Criteria:** Cleanly combines team state (`Working`, `Available`, `Not Checked In`) without exposing `users` PII (`email`, `phoneNumber`) or historical `attendance`, with zero memory leaks or duplicate listeners.
+- **T8.2** — Build `TeamActivityPage.tsx` accessible to all authenticated employees and Admin, displaying Employee Name, Designation, `DB###` ID, Today's Attendance Status + IST check-in time, Availability, Current Websites, and Active Task Descriptions (task-based UI without session timers or start/end times).
+  - **Priority:** P0 | **Dependencies:** T8.1 | **Status:** `[~]` In Progress (Implemented & lint/build verified; awaiting rules publish & live verification)
   - **Acceptance Criteria:** Updates in real time (< 2s) when any teammate checks in or starts/stops a website session.
-- **T8.3** — Build `AdminOverviewPage.tsx` featuring real-time KPI cards (`Checked In Today`, `Active Sessions`, `Available Employees`, `Active Websites`) and Live Work Monitor table.
-  - **Priority:** P0 | **Dependencies:** T8.1 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Admin sees live company-wide activity and active tasks at a glance.
-- **T8.4** — Add `Available Employees` filter/view on Team Activity so teammates and Admin can quickly identify idle/checked-in staff.
-  - **Priority:** P1 | **Dependencies:** T8.2 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Filtering by "Available" accurately lists employees checked in today with 0 active sessions.
+- **T8.3** — Connect real-time KPI cards (`Checked In Today`, `Active Work Sessions`, `Available Employees`, `Active Client Websites`) and Live Work Monitor table inside `AdminDashboardPage.tsx`.
+  - **Priority:** P0 | **Dependencies:** T8.1 | **Status:** `[~]` In Progress (Implemented & lint/build verified; awaiting rules publish & live verification)
+  - **Acceptance Criteria:** Admin sees live company-wide activity and active tasks at a glance without duplicate listeners.
+- **T8.4** — Add `Available` / `Working` / `Checked In` / `Not Checked In` availability filters and live search on `TeamActivityPage.tsx` so teammates and Admin can quickly identify idle/checked-in staff.
+  - **Priority:** P1 | **Dependencies:** T8.2 | **Status:** `[~]` In Progress (Implemented & lint/build verified; awaiting rules publish & live verification)
+  - **Acceptance Criteria:** Filtering by "Available" accurately lists active employees checked in today with 0 active sessions.
 
 ---
 

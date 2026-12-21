@@ -22,6 +22,7 @@ export const FIRESTORE_COLLECTIONS = {
   counters: 'counters',
   employeeIds: 'employeeIds',
   users: 'users',
+  teamPresence: 'teamPresence',
   websites: 'websites',
   attendance: 'attendance',
   workSessions: 'workSessions',

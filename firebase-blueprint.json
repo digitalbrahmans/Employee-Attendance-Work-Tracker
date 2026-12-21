@@ -72,6 +72,53 @@
       },
       "required": ["uid", "employeeId", "name", "email", "role", "designation", "status", "createdAt", "updatedAt", "createdBy"]
     },
+    "TeamPresence": {
+      "title": "TeamPresence",
+      "description": "Minimal non-PII projection for real-time team availability and today check-in status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "employeeId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 16,
+          "pattern": "^DB\\d{3,}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "designation": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"]
+        },
+        "todayDateKey": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10
+        },
+        "checkedInAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of check-in corresponding to todayDateKey, or null if never checked in."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "employeeId", "name", "designation", "status", "todayDateKey", "checkedInAt", "updatedAt"]
+    },
     "EmployeeCounter": {
       "title": "EmployeeCounter",
       "description": "Admin-only monotonic counter for generating DB-prefixed employee IDs.",
@@ -424,6 +471,10 @@
     "/users/{uid}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Canonical employee and admin user profiles indexed by Firebase Auth UID."
+    },
+    "/teamPresence/{uid}": {
+      "schema": { "$ref": "#/entities/TeamPresence" },
+      "description": "Minimal non-PII team presence projection readable by active employees for real-time Team Activity."
     },
     "/counters/{counterId}": {
       "schema": { "$ref": "#/entities/EmployeeCounter" },

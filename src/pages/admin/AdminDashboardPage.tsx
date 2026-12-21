@@ -24,6 +24,7 @@ import {
 import { ROUTES } from '@/src/constants/routes';
 import { useAuth } from '@/src/contexts/AuthContext';
 import { useAdminWorkMonitor } from '@/src/hooks/useAdminWorkMonitor';
+import { useTeamActivity } from '@/src/hooks/useTeamActivity';
 import { useWebsites } from '@/src/hooks/useWebsites';
 import type { WorkSessionStatus } from '@/src/types';
 import { formatISTDate } from '@/src/utils/timezone';
@@ -50,6 +51,12 @@ export function AdminDashboardPage() {
     refreshHistory,
     retryActive,
   } = useAdminWorkMonitor();
+  const { stats: teamStats, loading: teamLoading } = useTeamActivity({
+    externalActiveSessions: activeSessions,
+    externalActiveLoading: activeLoading,
+    externalActiveError: activeError,
+    skipWebsites: true,
+  });
 
   const [tab, setTab] = useState<MonitorTab>('active');
   const [historySearch, setHistorySearch] = useState('');
@@ -145,8 +152,13 @@ export function AdminDashboardPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card padding="md">
           <p className="text-xs font-medium text-slate-500">Checked In Today</p>
-          <p className="mt-2 font-mono text-3xl font-semibold text-slate-900 tabular-nums">0</p>
-          <p className="mt-1 text-[11px] text-slate-400">Phase 8 live sync</p>
+          {teamLoading ? (
+            <Skeleton className="mt-2 h-8 w-16" />
+          ) : (
+            <p className="mt-2 font-mono text-3xl font-semibold text-slate-900 tabular-nums">
+              {teamStats.checkedIn}
+            </p>
+          )}
         </Card>
         <Card padding="md">
           <p className="text-xs font-medium text-slate-500">Active Work Sessions</p>
@@ -160,8 +172,13 @@ export function AdminDashboardPage() {
         </Card>
         <Card padding="md">
           <p className="text-xs font-medium text-slate-500">Available Employees</p>
-          <p className="mt-2 font-mono text-3xl font-semibold text-slate-900 tabular-nums">0</p>
-          <p className="mt-1 text-[11px] text-slate-400">Phase 8 live sync</p>
+          {teamLoading ? (
+            <Skeleton className="mt-2 h-8 w-16" />
+          ) : (
+            <p className="mt-2 font-mono text-3xl font-semibold text-emerald-700 tabular-nums">
+              {teamStats.available}
+            </p>
+          )}
         </Card>
         <Card padding="md">
           <p className="text-xs font-medium text-slate-500">Active Client Websites</p>

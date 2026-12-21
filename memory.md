@@ -69,11 +69,11 @@
 
 | Area | Decision |
 | :--- | :--- |
-| **Firestore Collections** | `counters/employeeId`, `employeeIds/{employeeId}`, `users/{uid}`, `websites/{websiteId}`, `attendance/{uid}_{YYYY-MM-DD}`, `workSessions/{sessionId}`, `workSessionLocks/{uid}_{websiteId}`, `activityLogs/{logId}`, `settings/{settingId}` |
-| **Attendance Uniqueness & Deletion** | Deterministic doc ID `${uid}_${dateKey}` created via `Asia/Kolkata` server time / `request.time`. Admin manual deletion allowed via `isAdmin() && isValidId(attendanceId)` using preview + bounded `writeBatch` + `activityLogs` (`attendance_deleted`). |
-| **7-Day Data Retention** | `workSessions` (`status: 'completed'`) and `workSessionLocks` (`active: false`) write `expiresAt` (`+7 days`), while active sessions/locks write `expiresAt: null`. Requires manual Firestore TTL activation in Firebase Console (`workSessions.expiresAt`, `workSessionLocks.expiresAt`). Historical pre-update completed docs without `expiresAt` are unaffected by TTL. |
-| **Firebase Project & Auth Model** | Active project is **`employee-tracking-system-ff6aa`** (owner & initial `DB001` Admin: `website.digitalbrahmans@gmail.com`, Firestore database: `(default)`), configured via `VITE_FIREBASE_*` Secrets. Because runtime IAM permissions for `firebase-admin` Auth/Firestore management are not granted, Employee Auth accounts are created manually in Firebase Console, and Admin-only Firestore `runTransaction` (`employeeService.ts`) + hardened `firestore.rules` manage `users`, `counters/employeeId`, `employeeIds`, and `activityLogs`. Server `firebase-admin` performs stateless `verifyIdToken()` only. |
-| **Real-Time Listeners** | Bounded `onSnapshot` listeners for active/directory `users`, today's IST `attendance`, and `active` `workSessions`, plus live `users/{uid}` listener in `AuthContext` to enforce immediate client sign-out upon deactivation. |
+| **Firestore Collections** | `counters/employeeId`, `employeeIds/{employeeId}`, `users/{uid}`, `teamPresence/{uid}`, `websites/{websiteId}`, `attendance/{uid}_{YYYY-MM-DD}`, `workSessions/{sessionId}`, `workSessionLocks/{uid}_{websiteId}`, `activityLogs/{logId}`, `settings/{settingId}` |
+| **Attendance Uniqueness & Deletion** | Deterministic doc ID `${uid}_${dateKey}` created via `Asia/Kolkata` server time / `request.time`. Admin manual deletion helper exists (`isAdmin() && isValidId(attendanceId)`), with any further Data Cleanup / Retention work postponed for a future phase. |
+| **7-Day Data Retention** | Pre-existing `expiresAt` (`+7 days` on stop/release) preparation remains in `workSessionService.ts` / `firestore.rules`; any Data Cleanup, Manual Deletion, Automatic Deletion, or Retention feature expansion is **postponed** for a future phase. |
+| **Firebase Project & Auth Model** | Active project is **`employee-tracking-system-ff6aa`** (owner & initial `DB001` Admin: `website.digitalbrahmans@gmail.com`, Firestore database: `(default)`), configured via `VITE_FIREBASE_*` Secrets. Because runtime IAM permissions for `firebase-admin` Auth/Firestore management are not granted, Employee Auth accounts are created manually in Firebase Console, and Admin-only Firestore `runTransaction` (`employeeService.ts`) + hardened `firestore.rules` manage `users`, `teamPresence`, `counters/employeeId`, `employeeIds`, and `activityLogs`. Server `firebase-admin` performs stateless `verifyIdToken()` only. |
+| **Real-Time Listeners** | Bounded `onSnapshot` listeners on non-PII `teamPresence` (`status == 'active'`, excluding `email`/`phoneNumber` PII and historical `attendance`) and `active` `workSessions` (`status == 'active'`), plus live `users/{uid}` listener in `AuthContext` to enforce immediate client sign-out upon deactivation. |
 | **Client SDK Config** | Explicit `getFirestore(app, firebaseConfig.firestoreDatabaseId)` loaded strictly from `import.meta.env.VITE_FIREBASE_*` (`(default)`). |
 | **Timezone Standard** | All dates, `dateKey` strings, report filters, and UI clocks locked to `Asia/Kolkata`. |
 
@@ -132,11 +132,18 @@
   - Added 7-day retention `expiresAt` support (`null` on active sessions/locks, `+7 days` on stop/release) in `src/types/index.ts`, `firebase-blueprint.json`, `firestore.rules`, and `workSessionService.ts` (automatic deletion becomes active only after manual Firestore TTL policy configuration in Firebase Console).
   - Implemented Admin-only manual attendance deletion (`allow delete: if isAdmin() && isValidId(attendanceId)` in `firestore.rules`, `previewAttendanceForDeletion` & `deleteAttendanceRecords` bounded `writeBatch` in `attendanceService.ts`, `DeleteAttendanceModal.tsx`, and trigger inside `AdminAttendanceDashboard.tsx`) with `activityLogs` (`attendance_deleted`) audit logging.
 
+- **Phase 8 (Real-Time Team Activity — Implemented, Pending Rules Publish & Live Test):**
+  - Added non-PII `teamPresence/{uid}` projection schema (`firebase-blueprint.json`, `TeamPresence` in `src/types/index.ts`, `FIRESTORE_COLLECTIONS.teamPresence`) and hardened `firestore.rules` (`isValidTeamPresence` + strict Admin & self-sync read/write rules) without loosening `users` PII or historical `attendance` isolation.
+  - Added `src/services/teamPresenceService.ts` (`subscribeToActiveTeamPresence`, `syncOwnTeamPresence`, bounded `reconcileTeamPresenceForAdmin`) and atomic `teamPresence/{uid}` synchronization in `firebaseService.ensureBootstrappedAdminProfile`, `employeeService` (`createEmployeeProfile`, `updateEmployeeProfile`, `updateEmployeeAccountStatus`), `attendanceService.checkInToday`, and `AttendanceContext.tsx`.
+  - Created `src/hooks/useTeamActivity.ts` combining `teamPresence`, `active` `workSessions` (with optional external sessions support to avoid duplicate listeners on `AdminDashboardPage`), `websites` lookup, and `useIstClock().dateKey` for automatic IST midnight rollover.
+  - Implemented `src/pages/TeamActivityPage.tsx` (live KPI cards, `All Team` / `Working` / `Available` / `Checked In` / `Not Checked In` availability filters, search, multi-website task cards, zero session timers/start-end timestamps) and wired live `Checked In Today` and `Available Employees` KPIs in `src/pages/admin/AdminDashboardPage.tsx`.
+
 ### Pending Work
 - Live smoke test of employee edit / deactivation (`T4.2`) when needed.
-- Manually publish updated `firestore.rules` to `employee-tracking-system-ff6aa` and configure Firestore TTL policies (`workSessions.expiresAt`, `workSessionLocks.expiresAt`) in Firebase Console.
-- Run live verification for Phase 6 (`T6.1`–`T6.4`), Phase 7 (`T7.1`–`T7.6`), 7-day `expiresAt` field behavior, and Admin manual attendance deletion.
-- Phases 8 through 12 (`T8.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started` (Phase 8 must not be started until approved).
+- Manually publish updated `firestore.rules` (Phases 6, 7, and 8 `teamPresence`) to `employee-tracking-system-ff6aa` in Firebase Console.
+- Run live verification for Phase 6 (`T6.1`–`T6.4`), Phase 7 (`T7.1`–`T7.6`), and Phase 8 (`T8.1`–`T8.4`) across `DB001` and `DB002`.
+- Data Cleanup / Manual Deletion / Automatic Deletion / 7-day Retention work is **postponed** for a future phase.
+- Phases 9 through 12 (`T9.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started`.
 
 ---
 

@@ -23,7 +23,7 @@ The **Digital Brahmans – Employee Attendance & Work Tracker** follows a hybrid
 | **RBAC Enforcement** | Dual-layer: Firebase Auth Custom Claims (`role`, `employeeId`) + Firestore `users/{uid}` document + `firestore.rules` | Custom claims enable fast, zero-read rule checks (`request.auth.token.role == 'admin'`), while `users/{uid}` supports rich UI profiles and instant active-status checks. |
 | **Daily Attendance Uniqueness** | Deterministic document ID `{uid}_{YYYY-MM-DD}` (IST) created via `POST /api/attendance/check-in` | Guarantees at most 1 check-in per employee per `Asia/Kolkata` calendar day, eliminates client clock tampering, and prevents double-click race conditions. |
 | **Work Session Lifecycle** | Firestore `workSessions` documents with `serverTimestamp()` (`startedAt`, `endedAt`) | Allows independent start/stop per session across multiple concurrent websites without coupling to attendance state. |
-| **Real-Time Team Sync** | Firestore `onSnapshot` on `users`, today's `attendance`, and `active` `workSessions` | Delivers sub-second live updates to all connected employees while keeping reads bounded to active/today records. |
+| **Real-Time Team Sync** | Firestore `onSnapshot` on non-PII `teamPresence` (`status == 'active'`) + `active` `workSessions` | Delivers sub-second live updates (`Working`, `Available`, `Not Checked In`) to active employees without exposing `users` PII or historical `attendance`. |
 | **Timezone Standard** | Server & client date formatting locked to `Asia/Kolkata` via `Intl.DateTimeFormat` | Ensures consistent IST dates regardless of browser/container OS timezone (e.g., UTC in Cloud Run). |
 
 ---
@@ -74,9 +74,9 @@ flowchart TB
 - `src/firebase/` (`config.ts`, `client.ts`, `firestoreErrors.ts`) — Initializes Firebase App, `getAuth(app)`, and `getFirestore(app, firebaseConfig.firestoreDatabaseId)` strictly from `import.meta.env.VITE_FIREBASE_*` (`employee-tracking-system-ff6aa`, `(default)` database), plus startup `testConnection()`.
 - `src/utils/timezone.ts` — `Asia/Kolkata` (`IST`) date key (`YYYY-MM-DD`), IST date display (`DD MMM YYYY`), and attendance/audit time display (`hh:mm A IST`). Work tracking UI omits elapsed timers and session durations in favor of task-based status views.
 - `src/firebase/firestoreErrors.ts` — Structured `OperationType`, `FirestoreErrorInfo`, and `handleFirestoreError()` helper.
-- `src/types/` — Shared TypeScript interfaces (`UserProfile`, `Website`, `AttendanceRecord`, `WorkSession`, `WorkSessionLock`, `ConflictMatch`, `ActivityLog`).
+- `src/types/` — Shared TypeScript interfaces (`UserProfile`, `TeamPresence`, `Website`, `AttendanceRecord`, `WorkSession`, `WorkSessionLock`, `ConflictMatch`, `ActivityLog`).
 - `src/contexts/AuthContext.tsx` — Tracks `firebaseUser`, `profile`, `role`, `authReady`, and sign-in/sign-out methods; blocks access if `profile.status !== 'active'`.
-- `src/hooks/` — Custom hooks (`useTeamActivity`, `useMySessions`, `useWebsites`, `useAttendance`, `useToast`).
+- `src/hooks/` — Custom hooks (`useTeamActivity`, `useMyWorkSessions`, `useAdminWorkMonitor`, `useWebsites`, `useTodayAttendance`, `useIstClock`).
 - `src/components/` — Reusable UI primitives (buttons, modals, conflict warning dialog, status badges, tables, skeletons) and layout shell (Sidebar, Header).
 - `src/pages/` — Route views for Login, Employee Dashboard, Team Activity, My Attendance, My Work History, and Admin pages (Overview, Employees, Websites, Attendance Logs, Live Monitor, Work History & Reports).
 
@@ -140,13 +140,14 @@ sequenceDiagram
 ### 7.1 Collections Overview
 1. `counters/employeeId` (singleton monotonic counter document, Admin-only in `firestore.rules`)
 2. `employeeIds/{employeeId}` (atomic uniqueness & retired-ID lock documents, Admin-only in `firestore.rules`)
-3. `users/{uid}` (canonical employee and admin profiles)
-4. `websites/{websiteId}` (client websites registry)
-5. `attendance/{uid}_{YYYY-MM-DD}` (daily IST check-ins; Admin-deletable under explicit range/employee workflow)
-6. `workSessions/{sessionId}` (concurrent task-based website work sessions with `expiresAt` TTL support)
-7. `workSessionLocks/{uid}_{websiteId}` (per-user/per-website duplicate active session guard with `expiresAt` TTL support)
-8. `activityLogs/{logId}` (immutable Admin audit trail for employee, website, and attendance deletion events)
-9. `settings/{settingId}` (workspace configuration)
+3. `users/{uid}` (canonical employee and admin profiles — Admin or self-read only to protect PII)
+4. `teamPresence/{uid}` (minimal non-PII live presence projection: `uid`, `employeeId`, `name`, `designation`, `status`, `todayDateKey`, `checkedInAt`, `updatedAt`)
+5. `websites/{websiteId}` (client websites registry)
+6. `attendance/{uid}_{YYYY-MM-DD}` (daily IST check-ins)
+7. `workSessions/{sessionId}` (concurrent task-based website work sessions with `expiresAt` TTL support)
+8. `workSessionLocks/{uid}_{websiteId}` (per-user/per-website duplicate active session guard with `expiresAt` TTL support)
+9. `activityLogs/{logId}` (immutable Admin audit trail for employee, website, and attendance deletion events)
+10. `settings/{settingId}` (workspace configuration)
 
 > **Security Rules & Auth Note:** Client `firestore.rules` enforce verified-email checks (`request.auth.token.email_verified == true`) and verify roles directly against `users/{uid}` (plus the verified initial Admin email `website.digitalbrahmans@gmail.com`). Active project is `employee-tracking-system-ff6aa` using the `(default)` Firestore database. Employee Auth accounts are created in Firebase Console and registered via Admin-only Firestore `runTransaction` over `counters/employeeId`, `employeeIds/{employeeId}`, `users/{uid}`, and `activityLogs`. Server-side `verifyIdToken` operates statelessly without requiring project IAM.
 
@@ -172,6 +173,18 @@ sequenceDiagram
 | `createdAt` | `Timestamp` | Server timestamp. |
 | `updatedAt` | `Timestamp` | Server timestamp. |
 | `createdBy` | `string` | Admin `uid` who created the account. |
+
+#### `teamPresence/{uid}`
+| Field | Type | Constraints / Notes |
+| :--- | :--- | :--- |
+| `uid` | `string` | Matches `users/{uid}` and document ID. |
+| `employeeId` | `string` | `DB###` Employee ID synced from `users/{uid}`. |
+| `name` | `string` | Display name synced from `users/{uid}`. |
+| `designation` | `string` | Optional studio role/title synced from `users/{uid}`. |
+| `status` | `'active' \| 'inactive'` | Active accounts only are returned in active Team Activity queries (`status == 'active'`). |
+| `todayDateKey` | `string` | `YYYY-MM-DD` (IST) of latest check-in, or `""` if not yet checked in. |
+| `checkedInAt` | `Timestamp \| null` | Matches `attendance/{uid}_{todayDateKey}.checkedInAt`, or `null`. |
+| `updatedAt` | `Timestamp` | Server timestamp (`request.time`). |
 
 #### `websites/{websiteId}`
 | Field | Type | Constraints / Notes |
@@ -306,11 +319,10 @@ flowchart TD
 
 ## 10. Real-Time Synchronization & Quota Efficiency
 
-To stay well within Firestore read/update limits while delivering instant live updates:
-- **Listener 1 (`users`):** Listen to `users` where `status == 'active'` (3–5 documents total; negligible cost).
-- **Listener 2 (`attendance` today):** Listen to `attendance` where `dateKey == todayIST` (only today's check-ins, max 5 docs/day). Watch for IST midnight rollover via a lightweight 60-second client check that re-subscribes if `getTodayIST()` changes.
-- **Listener 3 (`workSessions` active):** Listen to `workSessions` where `status == 'active'` (bounded to currently running tasks across 3–4 employees).
-- **Historical Views (Attendance History, Work History, Reports):** Use paginated one-time `getDocs` queries with `limit(25)` and cursor pagination (`startAfter`), **not** unbounded `onSnapshot` listeners.
+To stay well within Firestore read/update limits while delivering instant live updates without exposing PII:
+- **Listener 1 (`teamPresence`):** Listen to `teamPresence` where `status == 'active'` (non-PII fields only; 3–5 documents typical, bounded `limit(200)`). Compare `presence.todayDateKey === useIstClock().dateKey` locally so IST midnight rollover resets `checkedInToday` across connected clients with zero extra writes.
+- **Listener 2 (`workSessions` active):** Listen to `workSessions` where `status == 'active'` (bounded to currently running tasks). `AdminDashboardPage` passes `useAdminWorkMonitor().activeSessions` into `useTeamActivity` so no duplicate listener is opened.
+- **Historical Views (Attendance History, Work History):** Use bounded one-time `getDocs` queries (`limit(250)`/`limit(365)`/`limit(500)`), **not** unbounded `onSnapshot` listeners.
 
 ---
 
@@ -318,13 +330,14 @@ To stay well within Firestore read/update limits while delivering instant live u
 
 1. **Zero Public Signup:** Firebase Console Email/Password self-registration is never exposed in UI; Firebase Security Rules block unauthenticated reads/writes completely (`allow read, write: if false` default deny).
 2. **Firestore Security Rules (`firestore.rules`):**
-   - Helper functions: `isSignedIn()`, `isActiveUser()`, `isAdmin()`, `isOwner(uid)`.
-   - `users`: Active authenticated users can read active user profiles (for Team Activity); only Admin can write (or writes restricted to Admin SDK backend).
-   - `websites`: Active authenticated users can read; only Admin can create/update.
-   - `attendance`: Authenticated active users can read today's attendance (for Team Activity) or their own history; Admin can read all; writes performed via verified backend or strictly validated `request.auth.uid == resource.data.uid` with `request.time`.
-   - `workSessions`: Active authenticated users can read `active` sessions (for Team Activity & conflict detection) and their own sessions; Admin can read all; writes strictly owned by `uid` or Admin SDK.
-   - `counters`: Completely locked (`allow read, write: if false`) on client SDK; accessed exclusively by Admin SDK.
-3. **Token Verification:** Every Express API route verifies the Firebase ID token and checks `users/{uid}.status === 'active'` so deactivated employees are immediately locked out even before token expiry.
+   - Helper functions: `isSignedIn()`, `isActiveUser()`, `isAdmin()`, `isBootstrappedAdmin()`.
+   - `users`: Strict self-get/list or Admin read (`email`/`phoneNumber` PII never exposed to other employees); writes restricted to Admin (plus hardened `DB001` initial Admin bootstrap).
+   - `teamPresence`: Active verified users can list `status == 'active'` docs (minimal non-PII fields only); Admin writes are cross-checked against `getAfter(/users/$(uid))` and `attendance`; employees may only self-initialize (`checkedInAt == null`) or sync `todayDateKey`/`checkedInAt` matching `getAfter(/attendance/$(uid + '_' + todayDateKey))`.
+   - `websites`: Active authenticated users can read; only Admin can create/update; deletes denied.
+   - `attendance`: Active employees can create their own daily check-in (`{uid}_{dateKey}` matching IST `request.time`) and read their own history; Admin can read/update/delete.
+   - `workSessions` & `workSessionLocks`: Active authenticated users can read `active` sessions and their own sessions; creates/stops validated against non-archived websites, `workSessionLocks`, and `request.time`.
+   - `counters` & `employeeIds`: Admin-only `get`/`create`/`update`, `list` and `delete` denied.
+3. **Token Verification:** Every Express API route verifies the Firebase ID token statelessly and checks verified email.
 
 ---
 

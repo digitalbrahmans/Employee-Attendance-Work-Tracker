@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -15,6 +16,7 @@ import {
   checkInToday,
   subscribeToTodayAttendance,
 } from '@/src/services/attendanceService';
+import { syncOwnTeamPresence } from '@/src/services/teamPresenceService';
 import type { AttendanceRecord } from '@/src/types';
 import { formatISTTime } from '@/src/utils/timezone';
 
@@ -38,6 +40,7 @@ export function TodayAttendanceProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState<boolean>(true);
   const [checkingIn, setCheckingIn] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const lastPresenceSyncKeyRef = useRef<string | null>(null);
 
   const uid = profile?.uid ?? null;
   const isActive = profile?.status === 'active';
@@ -71,6 +74,24 @@ export function TodayAttendanceProvider({ children }: { children: ReactNode }) {
       unsubscribe();
     };
   }, [authReady, uid, isActive, dateKey]);
+
+  useEffect(() => {
+    if (!authReady || !profile || profile.status !== 'active') {
+      lastPresenceSyncKeyRef.current = null;
+      return;
+    }
+    if (loading || error) {
+      return;
+    }
+
+    const syncKey = `${profile.uid}_${dateKey}_${todayRecord ? todayRecord.id : 'none'}_${profile.employeeId}_${profile.name}_${profile.designation}`;
+    if (lastPresenceSyncKeyRef.current === syncKey) {
+      return;
+    }
+    lastPresenceSyncKeyRef.current = syncKey;
+
+    void syncOwnTeamPresence(profile, dateKey, todayRecord);
+  }, [authReady, profile, dateKey, todayRecord, loading, error]);
 
   const checkIn = useCallback(async (): Promise<AttendanceRecord | null> => {
     if (!profile || profile.status !== 'active') {

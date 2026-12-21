@@ -32,6 +32,10 @@
 9. **Admin Audit & Settings Integrity:**
    - `activityLogs` are strictly append-only by active Admins (covering `employee_*`, `website_*`, and `attendance_deleted` events) with `actorUid == request.auth.uid`, `actorEmail == request.auth.token.email`, and `createdAt == request.time`; updates and deletes are denied (`false`).
    - `settings` are readable by active users/Admins and writable only by active Admins.
+10. **Team Presence Projection & PII Isolation (`teamPresence/{uid}`):**
+    - `teamPresence/{uid}` exposes strictly 8 non-PII fields (`uid`, `employeeId`, `name`, `designation`, `status`, `todayDateKey`, `checkedInAt`, `updatedAt`) so active employees can subscribe to active teammates (`status == 'active'`) without gaining read/list access to `users` (`email`, `phoneNumber`) or historical `attendance` collections.
+    - Admin creates/updates enforce `employeeId`, `name`, `designation`, and `status` consistency against `getAfter(/users/$(uid)).data`, and enforce that any non-null `checkedInAt` either preserves the existing unchanged check-in or matches `getAfter(/attendance/$(uid + '_' + todayDateKey)).data.checkedInAt`.
+    - Employees can only create their own `teamPresence/{uid}` (`checkedInAt == null` or matching their `attendance` doc) and can only update `['todayDateKey', 'checkedInAt', 'updatedAt']` backed by a genuine `attendance/{uid}_{todayDateKey}` record (`getAfter`). Deletes are denied (`false`).
 
 ---
 
@@ -50,3 +54,5 @@
 11. **Archived Website / Cross-User / Retention Spoofing (`workSessions` & `workSessionLocks`):** Session on `archived` website, stopping another employee's session, reopening `completed -> active`, creating an active session with non-null `expiresAt`, or stopping a session with `expiresAt` outside `[request.time + 6d, request.time + 8d]` -> **Expected: `PERMISSION_DENIED`**.
 12. **Employee Attendance Delete Attempt (`attendance/{id}` delete):** Non-admin employee attempts `deleteDoc(...)` on any `attendance` doc (including their own) -> **Expected: `PERMISSION_DENIED`**.
 13. **Unauthorized Audit Log Tampering (`activityLogs`):** Non-admin creates a log, Admin spoofs `actorEmail`, or Admin updates/deletes a log -> **Expected: `PERMISSION_DENIED`**.
+14. **Team Presence Identity / Check-In Spoofing (`teamPresence/{uid}`):** Employee writes another UID's `teamPresence`, injects extra fields (e.g. `role: 'admin'`), alters `name`/`employeeId`/`status` via self-update, or sets `checkedInAt != null` without a matching `attendance/{uid}_{todayDateKey}` document -> **Expected: `PERMISSION_DENIED`**.
+15. **Deactivated / Inactive Team Presence Listing (`teamPresence`):** Active employee queries `teamPresence` without `where('status', '==', 'active')` -> **Expected: `PERMISSION_DENIED`**; deactivated user reads/lists `teamPresence` -> **Expected: `PERMISSION_DENIED`**.

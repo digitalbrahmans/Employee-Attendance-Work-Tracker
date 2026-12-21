@@ -25,6 +25,17 @@ export interface UserProfile {
   createdBy?: string;
 }
 
+export interface TeamPresence {
+  uid: string;
+  employeeId: string;
+  name: string;
+  designation: string;
+  status: AccountStatus;
+  todayDateKey: string;
+  checkedInAt: TimestampLike | Date | string | null;
+  updatedAt?: TimestampLike | Date | string | null;
+}
+
 export interface ActivityLog {
   id: string;
   actorUid: string;

@@ -295,6 +295,17 @@ export async function createEmployeeProfile(
         createdBy: actor.uid,
       });
 
+      transaction.set(firebaseService.teamPresenceDoc(uid), {
+        uid,
+        employeeId: candidateId,
+        name,
+        designation,
+        status: 'active',
+        todayDateKey: '',
+        checkedInAt: null,
+        updatedAt: now,
+      });
+
       transaction.set(firebaseService.activityLogDoc(logId), {
         id: logId,
         actorUid: actor.uid,
@@ -416,12 +427,15 @@ export async function updateEmployeeProfile(
       const current = userSnap.data();
       const idChanged = current.employeeId.trim().toUpperCase() !== nextEmployeeId;
 
-      const [counterSnap, newIdLockSnap, oldIdLockSnap] = await Promise.all([
+      const teamPresenceRef = firebaseService.teamPresenceDoc(uid);
+
+      const [counterSnap, newIdLockSnap, oldIdLockSnap, teamPresenceSnap] = await Promise.all([
         transaction.get(counterRef),
         transaction.get(newIdLockRef),
         idChanged
           ? transaction.get(firebaseService.employeeIdLockDoc(current.employeeId.trim().toUpperCase()))
           : Promise.resolve(null),
+        transaction.get(teamPresenceRef),
       ]);
 
       if (idChanged && newIdLockSnap.exists()) {
@@ -490,6 +504,26 @@ export async function updateEmployeeProfile(
         updatedAt: now,
       });
 
+      if (teamPresenceSnap.exists()) {
+        transaction.update(teamPresenceRef, {
+          employeeId: nextEmployeeId,
+          name,
+          designation,
+          updatedAt: now,
+        });
+      } else {
+        transaction.set(teamPresenceRef, {
+          uid,
+          employeeId: nextEmployeeId,
+          name,
+          designation,
+          status: current.status,
+          todayDateKey: '',
+          checkedInAt: null,
+          updatedAt: now,
+        });
+      }
+
       const logId = buildAuditLogId('emp_update', uid);
       const detailParts = [`Updated profile ${nextEmployeeId} (${name}).`];
       if (idChanged) {
@@ -545,7 +579,11 @@ export async function updateEmployeeAccountStatus(
   try {
     await runTransaction(db, async (transaction) => {
       const userRef = firebaseService.userDoc(targetUid);
-      const userSnap = await transaction.get(userRef);
+      const teamPresenceRef = firebaseService.teamPresenceDoc(targetUid);
+      const [userSnap, teamPresenceSnap] = await Promise.all([
+        transaction.get(userRef),
+        transaction.get(teamPresenceRef),
+      ]);
 
       if (!userSnap.exists()) {
         throw new EmployeeServiceError('NOT_FOUND', 'Employee profile was not found.');
@@ -562,6 +600,24 @@ export async function updateEmployeeAccountStatus(
         phoneNumber: existing.phoneNumber ?? '',
         updatedAt: now,
       });
+
+      if (teamPresenceSnap.exists()) {
+        transaction.update(teamPresenceRef, {
+          status: nextStatus,
+          updatedAt: now,
+        });
+      } else {
+        transaction.set(teamPresenceRef, {
+          uid: targetUid,
+          employeeId: existing.employeeId.trim().toUpperCase(),
+          name: existing.name.trim(),
+          designation: (existing.designation ?? '').trim(),
+          status: nextStatus,
+          todayDateKey: '',
+          checkedInAt: null,
+          updatedAt: now,
+        });
+      }
 
       const logId = buildAuditLogId(
         nextStatus === 'inactive' ? 'emp_deactivate' : 'emp_activate',

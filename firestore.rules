@@ -107,6 +107,30 @@ service cloud.firestore {
         && isValidId(data.createdBy);
     }
 
+    function isValidTeamPresence(data) {
+      return data.keys().hasAll([
+          'uid', 'employeeId', 'name', 'designation', 'status', 'todayDateKey', 'checkedInAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'employeeId', 'name', 'designation', 'status', 'todayDateKey', 'checkedInAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidString(data.employeeId, 5, 16)
+        && data.employeeId.matches('^DB[0-9]{3,}$')
+        && isValidString(data.name, 2, 100)
+        && isValidString(data.designation, 0, 80)
+        && data.status in ['active', 'inactive']
+        && (
+          (data.checkedInAt == null && data.todayDateKey == '')
+          || (
+            data.checkedInAt is timestamp
+            && isValidString(data.todayDateKey, 10, 10)
+            && isIstDateKeyForTimestamp(data.todayDateKey, data.checkedInAt)
+          )
+        )
+        && data.updatedAt is timestamp;
+    }
+
     function isValidCounter(data) {
       return data.keys().hasAll(['lastNumber', 'updatedAt'])
         && data.keys().hasOnly(['lastNumber', 'updatedAt'])
@@ -282,6 +306,82 @@ service cloud.firestore {
         && (
           incoming().employeeId == existing().employeeId
           || hasValidEmployeeIdLockAfter(uid, incoming().employeeId)
+        );
+      allow delete: if false;
+    }
+
+    match /teamPresence/{uid} {
+      allow get: if isAdmin() || isActiveUser();
+      allow list: if isAdmin() || (isActiveUser() && resource.data.status == 'active');
+      allow create: if isValidId(uid)
+        && isValidTeamPresence(incoming())
+        && incoming().uid == uid
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && existsAfter(/databases/$(database)/documents/users/$(uid))
+            && incoming().employeeId == getAfter(/databases/$(database)/documents/users/$(uid)).data.employeeId
+            && incoming().name == getAfter(/databases/$(database)/documents/users/$(uid)).data.name
+            && incoming().designation == getAfter(/databases/$(database)/documents/users/$(uid)).data.designation
+            && incoming().status == getAfter(/databases/$(database)/documents/users/$(uid)).data.status
+            && (
+              incoming().checkedInAt == null
+              || (
+                existsAfter(/databases/$(database)/documents/attendance/$(uid + '_' + incoming().todayDateKey))
+                && incoming().checkedInAt == getAfter(/databases/$(database)/documents/attendance/$(uid + '_' + incoming().todayDateKey)).data.checkedInAt
+              )
+            )
+          )
+          || (
+            isActiveUser()
+            && uid == request.auth.uid
+            && incoming().status == 'active'
+            && incoming().employeeId == userData(uid).employeeId
+            && incoming().name == userData(uid).name
+            && incoming().designation == userData(uid).designation
+            && (
+              incoming().checkedInAt == null
+              || (
+                existsAfter(/databases/$(database)/documents/attendance/$(uid + '_' + incoming().todayDateKey))
+                && incoming().checkedInAt == getAfter(/databases/$(database)/documents/attendance/$(uid + '_' + incoming().todayDateKey)).data.checkedInAt
+              )
+            )
+          )
+        );
+      allow update: if isValidId(uid)
+        && isValidTeamPresence(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && existsAfter(/databases/$(database)/documents/users/$(uid))
+            && incoming().employeeId == getAfter(/databases/$(database)/documents/users/$(uid)).data.employeeId
+            && incoming().name == getAfter(/databases/$(database)/documents/users/$(uid)).data.name
+            && incoming().designation == getAfter(/databases/$(database)/documents/users/$(uid)).data.designation
+            && incoming().status == getAfter(/databases/$(database)/documents/users/$(uid)).data.status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'employeeId', 'name', 'designation', 'status', 'todayDateKey', 'checkedInAt', 'updatedAt'
+            ])
+            && (
+              incoming().checkedInAt == null
+              || (incoming().checkedInAt == existing().checkedInAt && incoming().todayDateKey == existing().todayDateKey)
+              || (
+                existsAfter(/databases/$(database)/documents/attendance/$(uid + '_' + incoming().todayDateKey))
+                && incoming().checkedInAt == getAfter(/databases/$(database)/documents/attendance/$(uid + '_' + incoming().todayDateKey)).data.checkedInAt
+              )
+            )
+          )
+          || (
+            isActiveUser()
+            && uid == request.auth.uid
+            && existing().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['todayDateKey', 'checkedInAt', 'updatedAt'])
+            && incoming().checkedInAt != null
+            && existsAfter(/databases/$(database)/documents/attendance/$(uid + '_' + incoming().todayDateKey))
+            && incoming().checkedInAt == getAfter(/databases/$(database)/documents/attendance/$(uid + '_' + incoming().todayDateKey)).data.checkedInAt
+          )
         );
       allow delete: if false;
     }
