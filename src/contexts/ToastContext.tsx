@@ -1,4 +1,13 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { cn } from '@/src/utils/cn';
 
@@ -17,24 +26,56 @@ interface ToastContextValue {
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
+const MAX_VISIBLE_TOASTS = 4;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const timersRef = useRef<Map<string, number>>(new Map());
 
   const dismissToast = useCallback((id: string) => {
+    const timer = timersRef.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      timersRef.current.delete(id);
+    }
     setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
   const showToast = useCallback(
     (toast: Omit<ToastMessage, 'id'>) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev, { ...toast, id }]);
-      window.setTimeout(() => {
+      setToasts((prev) => {
+        const next = [...prev, { ...toast, id }];
+        if (next.length > MAX_VISIBLE_TOASTS) {
+          const evicted = next.slice(0, next.length - MAX_VISIBLE_TOASTS);
+          for (const item of evicted) {
+            const existingTimer = timersRef.current.get(item.id);
+            if (existingTimer !== undefined) {
+              window.clearTimeout(existingTimer);
+              timersRef.current.delete(item.id);
+            }
+          }
+          return next.slice(-MAX_VISIBLE_TOASTS);
+        }
+        return next;
+      });
+      const timerId = window.setTimeout(() => {
         dismissToast(id);
-      }, 4000);
+      }, 4500);
+      timersRef.current.set(id, timerId);
     },
     [dismissToast],
   );
+
+  useEffect(() => {
+    const activeTimers = timersRef.current;
+    return () => {
+      for (const timerId of activeTimers.values()) {
+        window.clearTimeout(timerId);
+      }
+      activeTimers.clear();
+    };
+  }, []);
 
   const value = useMemo(() => ({ showToast, dismissToast }), [showToast, dismissToast]);
 
@@ -43,7 +84,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed top-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0"
+        aria-relevant="additions removals"
+        className="pointer-events-none fixed top-4 right-4 left-4 z-50 flex flex-col gap-2 sm:left-auto sm:w-full sm:max-w-sm"
       >
         {toasts.map((toast) => {
           const Icon =
@@ -56,7 +98,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <div
               key={toast.id}
-              role="status"
+              role={toast.variant === 'error' ? 'alert' : 'status'}
               className="pointer-events-auto flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-lg shadow-slate-900/10"
             >
               <Icon
@@ -67,20 +109,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   toast.variant === 'info' && 'text-blue-600',
                 )}
                 strokeWidth={1.75}
+                aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-slate-900">{toast.title}</p>
                 {toast.description ? (
-                  <p className="mt-0.5 text-xs text-slate-600">{toast.description}</p>
+                  <p className="mt-0.5 text-xs text-slate-600 break-words">{toast.description}</p>
                 ) : null}
               </div>
               <button
                 type="button"
                 onClick={() => dismissToast(toast.id)}
-                className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                 aria-label="Dismiss notification"
               >
-                <X className="h-4 w-4" strokeWidth={1.75} />
+                <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
           );

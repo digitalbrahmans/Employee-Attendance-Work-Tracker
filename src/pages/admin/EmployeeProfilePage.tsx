@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   Activity,
   AlertCircle,
@@ -21,6 +21,7 @@ import { EmployeeAvatar } from '@/src/components/domain/employees/EmployeeAvatar
 import { ToggleEmployeeStatusModal } from '@/src/components/domain/employees/ToggleEmployeeStatusModal';
 import {
   Button,
+  ButtonLink,
   Card,
   CardHeader,
   EmployeeIdChip,
@@ -136,13 +137,17 @@ export function EmployeeProfilePage() {
   if (errorMessage) {
     return (
       <div className="space-y-6">
-        <Link to={ROUTES.employees}>
-          <Button variant="secondary" size="sm" leftIcon={<ArrowLeft className="h-4 w-4" />}>
-            Back to Employees
-          </Button>
-        </Link>
+        <ButtonLink
+          to={ROUTES.employees}
+          variant="secondary"
+          size="sm"
+          leftIcon={<ArrowLeft className="h-4 w-4" />}
+        >
+          Back to Employees
+        </ButtonLink>
         <Card>
           <EmptyState
+            embedded
             icon={<AlertCircle className="h-5 w-5 text-red-600" strokeWidth={1.75} />}
             title="Unable to load employee profile"
             description={errorMessage}
@@ -155,20 +160,24 @@ export function EmployeeProfilePage() {
   if (!employee) {
     return (
       <div className="space-y-6">
-        <Link to={ROUTES.employees}>
-          <Button variant="secondary" size="sm" leftIcon={<ArrowLeft className="h-4 w-4" />}>
-            Back to Employees
-          </Button>
-        </Link>
+        <ButtonLink
+          to={ROUTES.employees}
+          variant="secondary"
+          size="sm"
+          leftIcon={<ArrowLeft className="h-4 w-4" />}
+        >
+          Back to Employees
+        </ButtonLink>
         <Card>
           <EmptyState
+            embedded
             icon={<Users className="h-5 w-5" strokeWidth={1.75} />}
             title="Employee profile not found"
             description="No employee profile exists for this ID."
             action={
-              <Link to={ROUTES.employees}>
-                <Button variant="secondary">Return to Employee Directory</Button>
-              </Link>
+              <ButtonLink to={ROUTES.employees} variant="secondary">
+                Return to Employee Directory
+              </ButtonLink>
             }
           />
         </Card>
@@ -183,11 +192,14 @@ export function EmployeeProfilePage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
-        <Link to={ROUTES.employees}>
-          <Button variant="secondary" size="sm" leftIcon={<ArrowLeft className="h-4 w-4" />}>
-            Back to Employees
-          </Button>
-        </Link>
+        <ButtonLink
+          to={ROUTES.employees}
+          variant="secondary"
+          size="sm"
+          leftIcon={<ArrowLeft className="h-4 w-4" />}
+        >
+          Back to Employees
+        </ButtonLink>
       </div>
 
       <PageHeader
@@ -328,6 +340,7 @@ export function EmployeeProfilePage() {
               </div>
             ) : activity.attendanceRecords.length === 0 ? (
               <EmptyState
+                embedded
                 icon={<CalendarCheck className="h-5 w-5" strokeWidth={1.75} />}
                 title="No attendance records yet"
                 description="Daily check-in records for this employee will appear here once they check in."
@@ -376,6 +389,7 @@ export function EmployeeProfilePage() {
               </div>
             ) : activity.activeSessions.length === 0 ? (
               <EmptyState
+                embedded
                 icon={<Activity className="h-5 w-5" strokeWidth={1.75} />}
                 title="No active work sessions"
                 description="Active website work sessions started by this employee will appear here in real time."

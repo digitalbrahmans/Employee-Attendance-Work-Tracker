@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { Link, type LinkProps } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/src/utils/cn';
 
@@ -10,6 +11,14 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
   isLoading?: boolean;
   leftIcon?: ReactNode;
+  rightIcon?: ReactNode;
+}
+
+export interface ButtonLinkProps extends LinkProps {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  leftIcon?: ReactNode;
+  rightIcon?: ReactNode;
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
@@ -25,11 +34,31 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
   lg: 'h-11 px-5 text-sm gap-2',
 };
 
+export function buttonVariants({
+  variant = 'primary',
+  size = 'md',
+  className,
+}: {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
+} = {}): string {
+  return cn(
+    'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg font-medium transition-colors duration-150',
+    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600',
+    'disabled:cursor-not-allowed disabled:opacity-50',
+    VARIANT_CLASSES[variant],
+    SIZE_CLASSES[size],
+    className,
+  );
+}
+
 export function Button({
   variant = 'primary',
   size = 'md',
   isLoading = false,
   leftIcon,
+  rightIcon,
   disabled,
   className,
   children,
@@ -42,14 +71,7 @@ export function Button({
     <button
       type={type}
       disabled={isDisabled}
-      className={cn(
-        'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg font-medium transition-colors duration-150',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600',
-        'disabled:cursor-not-allowed disabled:opacity-50',
-        VARIANT_CLASSES[variant],
-        SIZE_CLASSES[size],
-        className,
-      )}
+      className={buttonVariants({ variant, size, className })}
       {...props}
     >
       {isLoading ? (
@@ -60,6 +82,37 @@ export function Button({
         </span>
       ) : null}
       <span>{children}</span>
+      {!isLoading && rightIcon ? (
+        <span className="inline-flex shrink-0 items-center" aria-hidden="true">
+          {rightIcon}
+        </span>
+      ) : null}
     </button>
+  );
+}
+
+export function ButtonLink({
+  variant = 'primary',
+  size = 'md',
+  leftIcon,
+  rightIcon,
+  className,
+  children,
+  ...props
+}: ButtonLinkProps) {
+  return (
+    <Link className={buttonVariants({ variant, size, className })} {...props}>
+      {leftIcon ? (
+        <span className="inline-flex shrink-0 items-center" aria-hidden="true">
+          {leftIcon}
+        </span>
+      ) : null}
+      <span>{children}</span>
+      {rightIcon ? (
+        <span className="inline-flex shrink-0 items-center" aria-hidden="true">
+          {rightIcon}
+        </span>
+      ) : null}
+    </Link>
   );
 }

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { AlertCircle, Briefcase, Play } from 'lucide-react';
 import { PageHeader } from '@/src/components/common/PageHeader';
 import { StartWorkSessionModal } from '@/src/components/domain/sessions/StartWorkSessionModal';
@@ -7,6 +6,7 @@ import { WorkSessionCard } from '@/src/components/domain/sessions/WorkSessionCar
 import { CheckInCard } from '@/src/components/domain/attendance/CheckInCard';
 import {
   Button,
+  ButtonLink,
   Card,
   CardHeader,
   EmployeeIdChip,
@@ -52,12 +52,12 @@ export function EmployeeDashboardPage() {
             >
               Start Work Session
             </Button>
-            <Link to={ROUTES.workHistory}>
-              <Button variant="secondary">My Work History</Button>
-            </Link>
-            <Link to={ROUTES.attendance}>
-              <Button variant="secondary">My Attendance</Button>
-            </Link>
+            <ButtonLink to={ROUTES.workHistory} variant="secondary">
+              My Work History
+            </ButtonLink>
+            <ButtonLink to={ROUTES.attendance} variant="secondary">
+              My Attendance
+            </ButtonLink>
           </>
         }
       />
@@ -93,6 +93,7 @@ export function EmployeeDashboardPage() {
           <div className="mt-5">
             {error ? (
               <EmptyState
+                embedded
                 icon={<AlertCircle className="h-5 w-5 text-red-600" strokeWidth={1.75} />}
                 title="Unable to load active work sessions"
                 description={error}
@@ -109,6 +110,7 @@ export function EmployeeDashboardPage() {
               </div>
             ) : activeSessions.length === 0 ? (
               <EmptyState
+                embedded
                 icon={<Briefcase className="h-5 w-5" strokeWidth={1.75} />}
                 title="No active work sessions"
                 description="Select an active or maintenance client website and describe your task to start working."

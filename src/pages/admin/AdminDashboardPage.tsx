@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Activity,
   AlertCircle,
@@ -13,6 +12,7 @@ import {
 import { PageHeader } from '@/src/components/common/PageHeader';
 import {
   Button,
+  ButtonLink,
   Card,
   CardHeader,
   EmployeeIdChip,
@@ -122,12 +122,12 @@ export function AdminDashboardPage() {
         description="Operational KPIs, live active work monitor, and quick access to studio management."
         actions={
           <>
-            <Link to={ROUTES.employees}>
-              <Button variant="secondary">Manage Employees</Button>
-            </Link>
-            <Link to={ROUTES.websites}>
-              <Button variant="secondary">Manage Websites</Button>
-            </Link>
+            <ButtonLink to={ROUTES.employees} variant="secondary">
+              Manage Employees
+            </ButtonLink>
+            <ButtonLink to={ROUTES.websites} variant="secondary">
+              Manage Websites
+            </ButtonLink>
           </>
         }
       />
@@ -141,11 +141,9 @@ export function AdminDashboardPage() {
             <EmployeeIdChip employeeId={profile?.employeeId ?? 'DB001'} />
             <StatusBadge tone="working" label="Admin Session Verified" />
           </div>
-          <Link to={ROUTES.settings}>
-            <Button variant="ghost" size="sm">
-              Check Backend Auth Status
-            </Button>
-          </Link>
+          <ButtonLink to={ROUTES.settings} variant="ghost" size="sm">
+            Check Backend Auth Status
+          </ButtonLink>
         </div>
       </Card>
 
@@ -198,29 +196,37 @@ export function AdminDashboardPage() {
           description="Live active website sessions and historical work records across Digital Brahmans."
           action={
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+              <div
+                className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+                role="tablist"
+                aria-label="Work session monitor view"
+              >
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={tab === 'active'}
                   onClick={() => setTab('active')}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                     tab === 'active'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <Activity className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <Activity className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                   Active ({activeSessions.length})
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={tab === 'history'}
                   onClick={() => setTab('history')}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                     tab === 'history'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <Briefcase className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <Briefcase className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                   History ({recentSessions.length})
                 </button>
               </div>
@@ -243,6 +249,7 @@ export function AdminDashboardPage() {
           <div className="mt-5">
             {activeError ? (
               <EmptyState
+                embedded
                 icon={<AlertCircle className="h-5 w-5 text-red-600" strokeWidth={1.75} />}
                 title="Unable to load active work monitor"
                 description={activeError}
@@ -259,6 +266,7 @@ export function AdminDashboardPage() {
               </div>
             ) : activeSessions.length === 0 ? (
               <EmptyState
+                embedded
                 icon={<Activity className="h-5 w-5" strokeWidth={1.75} />}
                 title="No active work sessions right now"
                 description="When employees start website work sessions, live tasks appear here in real time."
@@ -279,6 +287,7 @@ export function AdminDashboardPage() {
                     <tbody className="divide-y divide-slate-200 bg-white text-sm text-slate-700">
                       {activeSessions.map((session) => {
                         const stopping = stoppingSessionIds.has(session.id);
+                        const websiteLabel = getWebsiteLabel(session.websiteId, session.websiteName);
                         return (
                           <tr key={session.id} className="hover:bg-slate-50/70">
                             <td className="px-4 py-3 whitespace-nowrap">
@@ -290,7 +299,7 @@ export function AdminDashboardPage() {
                               </div>
                             </td>
                             <td className="px-4 py-3 font-semibold text-slate-900">
-                              {getWebsiteLabel(session.websiteId, session.websiteName)}
+                              {websiteLabel}
                             </td>
                             <td className="max-w-lg px-4 py-3 text-slate-600 break-words">
                               {session.description}
@@ -304,6 +313,7 @@ export function AdminDashboardPage() {
                                 size="sm"
                                 isLoading={stopping}
                                 disabled={stopping}
+                                aria-label={`Stop session for ${session.employeeName} on ${websiteLabel}`}
                                 onClick={() => void stopSessionAsAdmin(session.id)}
                                 leftIcon={<Square className="h-3 w-3 fill-current" />}
                               >
@@ -320,6 +330,7 @@ export function AdminDashboardPage() {
                 <div className="space-y-3 md:hidden">
                   {activeSessions.map((session) => {
                     const stopping = stoppingSessionIds.has(session.id);
+                    const websiteLabel = getWebsiteLabel(session.websiteId, session.websiteName);
                     return (
                       <div
                         key={session.id}
@@ -331,7 +342,7 @@ export function AdminDashboardPage() {
                               {session.employeeName}
                             </p>
                             <p className="mt-0.5 truncate text-xs font-medium text-blue-700">
-                              {getWebsiteLabel(session.websiteId, session.websiteName)}
+                              {websiteLabel}
                             </p>
                           </div>
                           <EmployeeIdChip employeeId={session.employeeId} />
@@ -346,6 +357,7 @@ export function AdminDashboardPage() {
                             size="sm"
                             isLoading={stopping}
                             disabled={stopping}
+                            aria-label={`Stop session for ${session.employeeName} on ${websiteLabel}`}
                             onClick={() => void stopSessionAsAdmin(session.id)}
                             leftIcon={<Square className="h-3 w-3 fill-current" />}
                           >
@@ -365,7 +377,7 @@ export function AdminDashboardPage() {
               <div>
                 <label
                   htmlFor="admin-history-search"
-                  className="mb-1 block text-xs font-medium text-slate-600"
+                  className="mb-1.5 block text-xs font-medium text-slate-600"
                 >
                   Search
                 </label>
@@ -373,6 +385,7 @@ export function AdminDashboardPage() {
                   <Search
                     className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                     strokeWidth={1.75}
+                    aria-hidden="true"
                   />
                   <input
                     id="admin-history-search"
@@ -387,6 +400,7 @@ export function AdminDashboardPage() {
 
               <Select
                 label="Website"
+                labelSize="xs"
                 value={historyWebsite}
                 onChange={(event) => setHistoryWebsite(event.target.value)}
                 options={websiteFilterOptions}
@@ -394,6 +408,7 @@ export function AdminDashboardPage() {
 
               <Select
                 label="Status"
+                labelSize="xs"
                 value={historyStatus}
                 onChange={(event) => setHistoryStatus(event.target.value as HistoryStatusFilter)}
                 options={[
@@ -406,6 +421,7 @@ export function AdminDashboardPage() {
 
             {historyError ? (
               <EmptyState
+                embedded
                 icon={<AlertCircle className="h-5 w-5 text-red-600" strokeWidth={1.75} />}
                 title="Unable to load work session history"
                 description={historyError}
@@ -422,6 +438,7 @@ export function AdminDashboardPage() {
               </div>
             ) : filteredHistory.length === 0 ? (
               <EmptyState
+                embedded
                 icon={<Briefcase className="h-5 w-5" strokeWidth={1.75} />}
                 title="No historical sessions found"
                 description="Completed and active sessions matching your filters will appear here."
@@ -500,7 +517,7 @@ export function AdminDashboardPage() {
                 </div>
 
                 {totalHistoryPages > 1 ? (
-                  <div className="flex items-center justify-between border-t border-slate-200 pt-4 text-xs text-slate-600">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-xs text-slate-600">
                     <span>
                       Page <strong className="text-slate-900">{safeHistoryPage}</strong> of{' '}
                       <strong className="text-slate-900">{totalHistoryPages}</strong>
@@ -522,11 +539,9 @@ export function AdminDashboardPage() {
                         onClick={() =>
                           setHistoryPage((prev) => Math.min(totalHistoryPages, prev + 1))
                         }
+                        rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
                       >
-                        <span className="inline-flex items-center gap-1.5">
-                          Next
-                          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        </span>
+                        Next
                       </Button>
                     </div>
                   </div>

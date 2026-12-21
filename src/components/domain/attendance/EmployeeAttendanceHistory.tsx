@@ -236,6 +236,7 @@ export function EmployeeAttendanceHistory() {
         ) : filteredRecords.length === 0 ? (
           <div className="p-6">
             <EmptyState
+              embedded
               icon={<CalendarCheck className="h-5 w-5" strokeWidth={1.75} />}
               title={hasFilters ? 'No check-ins in selected dates' : 'No attendance records yet'}
               description={
@@ -364,9 +365,9 @@ export function EmployeeAttendanceHistory() {
                   size="sm"
                   disabled={currentPage >= totalPages}
                   onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                  rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
                 >
-                  <span>Next</span>
-                  <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                  Next
                 </Button>
               </div>
             </div>

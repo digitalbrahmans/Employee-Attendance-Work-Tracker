@@ -255,8 +255,9 @@ export function ReportsPage() {
                 <button
                   key={option.value}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => applyPreset(option.value)}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                     active
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -273,7 +274,7 @@ export function ReportsPage() {
           <div>
             <label
               htmlFor="report-from-date"
-              className="mb-1.5 block text-sm font-medium text-slate-700"
+              className="mb-1.5 block text-xs font-medium text-slate-600"
             >
               From Date (IST)
             </label>
@@ -281,6 +282,7 @@ export function ReportsPage() {
               id="report-from-date"
               type="date"
               value={fromDateKey}
+              max={toDateKey || todayDateKey}
               onChange={(event) => updateFromDate(event.target.value)}
               className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
             />
@@ -289,7 +291,7 @@ export function ReportsPage() {
           <div>
             <label
               htmlFor="report-to-date"
-              className="mb-1.5 block text-sm font-medium text-slate-700"
+              className="mb-1.5 block text-xs font-medium text-slate-600"
             >
               To Date (IST)
             </label>
@@ -297,6 +299,8 @@ export function ReportsPage() {
               id="report-to-date"
               type="date"
               value={toDateKey}
+              min={fromDateKey || undefined}
+              max={todayDateKey}
               onChange={(event) => updateToDate(event.target.value)}
               className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
             />
@@ -304,6 +308,7 @@ export function ReportsPage() {
 
           <Select
             label="Employee"
+            labelSize="xs"
             value={employeeUid}
             onChange={(event) => setEmployeeUid(event.target.value)}
             options={employeeOptions}
@@ -311,6 +316,7 @@ export function ReportsPage() {
 
           <Select
             label="Website (Work)"
+            labelSize="xs"
             value={websiteId}
             onChange={(event) => setWebsiteId(event.target.value)}
             options={websiteOptions}
@@ -319,6 +325,7 @@ export function ReportsPage() {
           {activeTab === 'attendance' ? (
             <Select
               label="Check-In Status"
+              labelSize="xs"
               value={attendanceStatus}
               onChange={(event) =>
                 setAttendanceStatus(event.target.value as ReportAttendanceStatusFilter)
@@ -332,6 +339,7 @@ export function ReportsPage() {
           ) : (
             <Select
               label="Task Status"
+              labelSize="xs"
               value={sessionStatus}
               onChange={(event) =>
                 setSessionStatus(event.target.value as ReportSessionStatusFilter)
@@ -347,7 +355,7 @@ export function ReportsPage() {
           <div>
             <label
               htmlFor="report-search"
-              className="mb-1.5 block text-sm font-medium text-slate-700"
+              className="mb-1.5 block text-xs font-medium text-slate-600"
             >
               Search
             </label>
@@ -355,6 +363,7 @@ export function ReportsPage() {
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                 strokeWidth={1.75}
+                aria-hidden="true"
               />
               <input
                 id="report-search"
@@ -418,13 +427,13 @@ export function ReportsPage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveTab(item.value as ReportActiveTab)}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                     active
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                   <span>{item.label}</span>
                 </button>
               );
@@ -435,6 +444,7 @@ export function ReportsPage() {
         <div className="mt-5">
           {error ? (
             <EmptyState
+              embedded
               icon={<AlertCircle className="h-5 w-5 text-red-600" strokeWidth={1.75} />}
               title="Unable to load report data"
               description={error}
@@ -461,6 +471,7 @@ export function ReportsPage() {
 
               {attendanceRows.length === 0 ? (
                 <EmptyState
+                  embedded
                   icon={<CalendarCheck className="h-5 w-5" strokeWidth={1.75} />}
                   title="No attendance records match your filters"
                   description="Try widening the IST date range or clearing the employee/status filters."
@@ -544,7 +555,7 @@ export function ReportsPage() {
                   </div>
 
                   {totalAttendancePages > 1 ? (
-                    <div className="flex items-center justify-between border-t border-slate-200 pt-4 text-xs text-slate-600">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-xs text-slate-600">
                       <span>
                         Page <strong className="text-slate-900">{safeAttendancePage}</strong> of{' '}
                         <strong className="text-slate-900">{totalAttendancePages}</strong>
@@ -566,11 +577,9 @@ export function ReportsPage() {
                           onClick={() =>
                             setAttendancePage((prev) => Math.min(totalAttendancePages, prev + 1))
                           }
+                          rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
                         >
-                          <span className="inline-flex items-center gap-1.5">
-                            Next
-                            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          </span>
+                          Next
                         </Button>
                       </div>
                     </div>
@@ -581,6 +590,7 @@ export function ReportsPage() {
           ) : activeTab === 'sessions' ? (
             sessionRows.length === 0 ? (
               <EmptyState
+                embedded
                 icon={<Briefcase className="h-5 w-5" strokeWidth={1.75} />}
                 title="No work sessions match your filters"
                 description="Try widening the IST date range or clearing the employee, website, or status filters."
@@ -666,7 +676,7 @@ export function ReportsPage() {
                 </div>
 
                 {totalSessionsPages > 1 ? (
-                  <div className="flex items-center justify-between border-t border-slate-200 pt-4 text-xs text-slate-600">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-xs text-slate-600">
                     <span>
                       Page <strong className="text-slate-900">{safeSessionsPage}</strong> of{' '}
                       <strong className="text-slate-900">{totalSessionsPages}</strong>
@@ -688,11 +698,9 @@ export function ReportsPage() {
                         onClick={() =>
                           setSessionsPage((prev) => Math.min(totalSessionsPages, prev + 1))
                         }
+                        rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
                       >
-                        <span className="inline-flex items-center gap-1.5">
-                          Next
-                          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        </span>
+                        Next
                       </Button>
                     </div>
                   </div>
@@ -710,6 +718,7 @@ export function ReportsPage() {
                 {employeeSummaries.length === 0 ? (
                   <div className="mt-3">
                     <EmptyState
+                      embedded
                       icon={<BarChart3 className="h-5 w-5" strokeWidth={1.75} />}
                       title="No employee activity found"
                       description="Adjust your IST date range or filters to inspect employee summaries."
@@ -815,6 +824,7 @@ export function ReportsPage() {
                 {websiteSummaries.length === 0 ? (
                   <div className="mt-3">
                     <EmptyState
+                      embedded
                       icon={<Briefcase className="h-5 w-5" strokeWidth={1.75} />}
                       title="No website tasks logged in this range"
                       description="Work tasks logged on active or maintenance websites will summarize here."

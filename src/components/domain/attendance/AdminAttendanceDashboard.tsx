@@ -418,11 +418,17 @@ export function AdminAttendanceDashboard() {
             />
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+              <div
+                className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+                role="tablist"
+                aria-label="Attendance view mode"
+              >
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'single_date'}
                   onClick={() => setViewMode('single_date')}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                     viewMode === 'single_date'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -432,8 +438,10 @@ export function AdminAttendanceDashboard() {
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'date_range'}
                   onClick={() => setViewMode('date_range')}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                     viewMode === 'date_range'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -524,6 +532,7 @@ export function AdminAttendanceDashboard() {
             <div className={viewMode === 'single_date' ? 'lg:col-span-3' : 'lg:col-span-4'}>
               <Select
                 label="Employee"
+                labelSize="xs"
                 value={selectedEmployeeUid}
                 onChange={(event) => setSelectedEmployeeUid(event.target.value)}
                 options={employeeOptions}
@@ -534,6 +543,7 @@ export function AdminAttendanceDashboard() {
               <div className="lg:col-span-2">
                 <Select
                   label="Check-In Status"
+                  labelSize="xs"
                   value={statusFilter}
                   onChange={(event) =>
                     setStatusFilter(event.target.value as SingleDateStatusFilter)
@@ -619,6 +629,7 @@ export function AdminAttendanceDashboard() {
           filteredSingleDateRows.length === 0 ? (
             <div className="p-6">
               <EmptyState
+                embedded
                 icon={<CalendarCheck className="h-5 w-5" strokeWidth={1.75} />}
                 title="No matching team records"
                 description="No active employees or attendance records match your current filters."
@@ -734,6 +745,7 @@ export function AdminAttendanceDashboard() {
         ) : filteredRangeRecords.length === 0 ? (
           <div className="p-6">
             <EmptyState
+              embedded
               icon={<CalendarCheck className="h-5 w-5" strokeWidth={1.75} />}
               title="No attendance records in date range"
               description={`No check-ins were recorded between ${fromDate} and ${toDateRange} matching your filters.`}
@@ -846,9 +858,9 @@ export function AdminAttendanceDashboard() {
                 size="sm"
                 disabled={currentPage >= totalPages}
                 onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
               >
-                <span>Next</span>
-                <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                Next
               </Button>
             </div>
           </div>

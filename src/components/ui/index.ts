@@ -1,4 +1,12 @@
-export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from '@/src/components/ui/Button';
+export {
+  Button,
+  ButtonLink,
+  buttonVariants,
+  type ButtonProps,
+  type ButtonLinkProps,
+  type ButtonSize,
+  type ButtonVariant,
+} from '@/src/components/ui/Button';
 export { Input, type InputProps } from '@/src/components/ui/Input';
 export { Select, type SelectOption, type SelectProps } from '@/src/components/ui/Select';
 export { Textarea, type TextareaProps } from '@/src/components/ui/Textarea';

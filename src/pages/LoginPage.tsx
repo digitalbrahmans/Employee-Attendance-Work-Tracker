@@ -110,6 +110,8 @@ export function LoginPage() {
                 }}
                 disabled={isAuthenticating}
                 aria-invalid={passwordError ? 'true' : undefined}
+                aria-describedby={passwordError ? 'login-password-error' : undefined}
+                aria-required="true"
                 className="h-10 w-full rounded-lg border border-slate-300 bg-white pr-11 pl-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
                 required
               />
@@ -121,14 +123,16 @@ export function LoginPage() {
                 className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-slate-500 transition-colors hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
               >
                 {showPassword ? (
-                  <EyeOff className="h-4 w-4" strokeWidth={1.75} />
+                  <EyeOff className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 ) : (
-                  <Eye className="h-4 w-4" strokeWidth={1.75} />
+                  <Eye className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 )}
               </button>
             </div>
             {passwordError ? (
-              <p className="mt-1 text-xs text-red-600">{passwordError}</p>
+              <p id="login-password-error" role="alert" className="mt-1 text-xs text-red-600">
+                {passwordError}
+              </p>
             ) : null}
           </div>
 
@@ -139,7 +143,7 @@ export function LoginPage() {
                 checked={rememberSession}
                 onChange={(event) => setRememberSession(event.target.checked)}
                 disabled={isAuthenticating}
-                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                className="h-4 w-4 rounded border-slate-300 text-blue-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
               />
               <span>Remember authenticated session</span>
             </label>
@@ -167,15 +171,20 @@ export function LoginPage() {
         <div className="mt-5 border-t border-slate-200 pt-4">
           <button
             type="button"
+            aria-expanded={showSetupHelp}
+            aria-controls="admin-bootstrap-help"
             onClick={() => setShowSetupHelp((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            className="inline-flex items-center gap-1.5 rounded-md py-1 text-xs font-medium text-slate-600 transition-colors hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           >
-            <Info className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <Info className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>Initial Admin provisioning steps</span>
           </button>
 
           {showSetupHelp ? (
-            <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 space-y-1.5">
+            <div
+              id="admin-bootstrap-help"
+              className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600 space-y-1.5"
+            >
               <p className="font-medium text-slate-800">
                 Trusted Admin Bootstrap (No Public Signup)
               </p>

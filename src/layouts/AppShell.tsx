@@ -9,6 +9,12 @@ export function AppShell() {
 
   return (
     <TodayAttendanceProvider>
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-blue-600 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg focus:outline-none"
+      >
+        Skip to main content
+      </a>
       <div className="min-h-screen bg-slate-50 text-slate-900 lg:flex">
         <Sidebar
           collapsed={collapsed}
@@ -18,7 +24,7 @@ export function AppShell() {
         />
         <div className="flex min-w-0 flex-1 flex-col">
           <Header onOpenMobileMenu={openMobile} />
-          <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          <main id="main-content" tabIndex={-1} className="flex-1 px-4 py-6 focus:outline-none sm:px-6 lg:px-8">
             <div className="mx-auto w-full max-w-7xl">
               <Outlet />
             </div>

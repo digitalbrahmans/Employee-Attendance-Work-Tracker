@@ -110,34 +110,38 @@ export function SettingsPage() {
             }
           />
           <dl className="mt-4 divide-y divide-slate-200 text-sm">
-            <div className="flex items-center justify-between py-2.5">
-              <dt className="text-slate-600">Standard Timezone</dt>
-              <dd className="font-mono text-xs font-medium text-slate-900">
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="shrink-0 text-slate-600">Standard Timezone</dt>
+              <dd className="min-w-0 break-all text-right font-mono text-xs font-medium text-slate-900">
                 {health?.timezone ?? COMPANY_TIMEZONE}
               </dd>
             </div>
-            <div className="flex items-center justify-between py-2.5">
-              <dt className="text-slate-600">Server IST Date Key</dt>
-              <dd className="font-mono text-xs font-medium text-slate-900 tabular-nums">
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="shrink-0 text-slate-600">Server IST Date Key</dt>
+              <dd className="min-w-0 break-all text-right font-mono text-xs font-medium text-slate-900 tabular-nums">
                 {health?.dateKeyIST ?? '—'}
               </dd>
             </div>
-            <div className="flex items-center justify-between py-2.5">
-              <dt className="text-slate-600">Verified Token Email</dt>
-              <dd className="font-mono text-xs text-slate-700">
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="shrink-0 text-slate-600">Verified Token Email</dt>
+              <dd className="min-w-0 break-all text-right font-mono text-xs text-slate-700">
                 {serverSession?.user.email ?? '—'}
               </dd>
             </div>
             {adminStatus ? (
-              <div className="flex items-center justify-between py-2.5">
-                <dt className="text-slate-600">Admin API Gate</dt>
+              <div className="flex items-center justify-between gap-4 py-2.5">
+                <dt className="shrink-0 text-slate-600">Admin API Gate</dt>
                 <dd>
                   <StatusBadge tone="active" label="Authorized" />
                 </dd>
               </div>
             ) : null}
           </dl>
-          {healthError ? <p className="mt-3 text-xs text-red-600">{healthError}</p> : null}
+          {healthError ? (
+            <p role="alert" className="mt-3 text-xs text-red-600">
+              {healthError}
+            </p>
+          ) : null}
         </Card>
 
         <Card>
@@ -153,19 +157,21 @@ export function SettingsPage() {
             }
           />
           <dl className="mt-4 divide-y divide-slate-200 text-sm">
-            <div className="flex items-center justify-between py-2.5">
-              <dt className="text-slate-600">Project ID</dt>
-              <dd className="font-mono text-xs text-slate-700">
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="shrink-0 text-slate-600">Project ID</dt>
+              <dd className="min-w-0 break-all text-right font-mono text-xs text-slate-700">
                 {firebaseStatus.projectId ?? 'Not set'}
               </dd>
             </div>
-            <div className="flex items-center justify-between py-2.5">
-              <dt className="text-slate-600">Firestore Database ID</dt>
-              <dd className="font-mono text-xs text-slate-700">{firebaseStatus.databaseId}</dd>
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="shrink-0 text-slate-600">Firestore Database ID</dt>
+              <dd className="min-w-0 break-all text-right font-mono text-xs text-slate-700">
+                {firebaseStatus.databaseId}
+              </dd>
             </div>
-            <div className="flex items-center justify-between py-2.5">
-              <dt className="text-slate-600">Firestore Reachable</dt>
-              <dd className="font-medium text-slate-900">
+            <div className="flex items-center justify-between gap-4 py-2.5">
+              <dt className="shrink-0 text-slate-600">Firestore Reachable</dt>
+              <dd className="text-right font-medium text-slate-900">
                 {firebaseStatus.connectionOk === true
                   ? 'Yes'
                   : firebaseStatus.connectionOk === false

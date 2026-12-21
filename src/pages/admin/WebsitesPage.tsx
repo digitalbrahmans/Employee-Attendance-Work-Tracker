@@ -194,6 +194,7 @@ export function WebsitesPage() {
             <div className="w-full sm:w-44">
               <Select
                 label="Website status"
+                labelSize="xs"
                 value={statusFilter}
                 onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
                 options={[
@@ -208,6 +209,7 @@ export function WebsitesPage() {
             <div className="w-full sm:w-48">
               <Select
                 label="Sort order"
+                labelSize="xs"
                 value={sortBy}
                 onChange={(event) => setSortBy(event.target.value as SortOption)}
                 options={[
@@ -251,6 +253,7 @@ export function WebsitesPage() {
       ) : error ? (
         <Card>
           <EmptyState
+            embedded
             icon={<AlertCircle className="h-5 w-5 text-red-600" strokeWidth={1.75} />}
             title="Unable to load client websites"
             description="Check your connection and Firestore Security Rules, then try again."
@@ -268,6 +271,7 @@ export function WebsitesPage() {
       ) : websites.length === 0 ? (
         <Card>
           <EmptyState
+            embedded
             icon={<Globe className="h-5 w-5" strokeWidth={1.75} />}
             title="No client websites registered"
             description="Add your first client website so team members can select it when tracking work sessions."
@@ -281,6 +285,7 @@ export function WebsitesPage() {
       ) : filteredWebsites.length === 0 ? (
         <Card>
           <EmptyState
+            embedded
             icon={<Search className="h-5 w-5" strokeWidth={1.75} />}
             title="No matching websites"
             description="No client websites matched your current search query or status filter."
@@ -432,6 +437,7 @@ export function WebsitesPage() {
                   <Button
                     variant="secondary"
                     size="sm"
+                    aria-label={`Edit ${site.name}`}
                     onClick={() => setEditingWebsite(site)}
                     leftIcon={<Pencil className="h-3.5 w-3.5" />}
                   >
@@ -441,6 +447,7 @@ export function WebsitesPage() {
                     <Button
                       variant="danger"
                       size="sm"
+                      aria-label={`Archive ${site.name}`}
                       onClick={() => setArchivingWebsite(site)}
                       leftIcon={<Archive className="h-3.5 w-3.5" />}
                     >
@@ -477,9 +484,9 @@ export function WebsitesPage() {
                   size="sm"
                   disabled={currentPage >= totalPages}
                   onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                  rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
                 >
-                  <span>Next</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  Next
                 </Button>
               </div>
             </div>

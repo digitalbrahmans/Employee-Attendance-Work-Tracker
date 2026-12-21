@@ -336,15 +336,21 @@ export function DeleteAttendanceModal({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-medium text-slate-700">Employee Scope</span>
-              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
+              <div
+                className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+                role="tablist"
+                aria-label="Employee scope"
+              >
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={scopeMode === 'all'}
                   disabled={previewLoading}
                   onClick={() => {
                     invalidatePreview();
                     setScopeMode('all');
                   }}
-                  className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                     scopeMode === 'all'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -354,12 +360,14 @@ export function DeleteAttendanceModal({
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={scopeMode === 'selected'}
                   disabled={previewLoading}
                   onClick={() => {
                     invalidatePreview();
                     setScopeMode('selected');
                   }}
-                  className={`rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                     scopeMode === 'selected'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -406,7 +414,7 @@ export function DeleteAttendanceModal({
                     return (
                       <label
                         key={emp.uid}
-                        className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs hover:bg-slate-50"
+                        className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-2 text-xs hover:bg-slate-50"
                       >
                         <span className="flex min-w-0 items-center gap-2">
                           <input
@@ -554,24 +562,24 @@ export function DeleteAttendanceModal({
           </div>
 
           <dl className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-slate-50 text-xs">
-            <div className="flex items-center justify-between px-3.5 py-2.5">
-              <dt className="text-slate-500">IST Date Range</dt>
-              <dd className="font-mono font-semibold text-slate-900 tabular-nums">
+            <div className="flex items-start justify-between gap-4 px-3.5 py-2.5">
+              <dt className="shrink-0 text-slate-500">IST Date Range</dt>
+              <dd className="min-w-0 text-right font-mono font-semibold text-slate-900 tabular-nums break-words">
                 {preview?.fromDateKey
                   ? `${formatISTDate(`${preview.fromDateKey}T12:00:00+05:30`)} (${preview.fromDateKey}) → ${preview.toDateKey}`
                   : '—'}
               </dd>
             </div>
-            <div className="flex items-center justify-between px-3.5 py-2.5">
-              <dt className="text-slate-500">Employee Scope</dt>
-              <dd className="font-medium text-slate-900">
+            <div className="flex items-start justify-between gap-4 px-3.5 py-2.5">
+              <dt className="shrink-0 text-slate-500">Employee Scope</dt>
+              <dd className="min-w-0 text-right font-medium text-slate-900 break-words">
                 {preview?.employeeScope === 'all'
                   ? 'All Employees'
                   : selectedEmployeeSummary.join(', ') || 'Selected Employees'}
               </dd>
             </div>
-            <div className="flex items-center justify-between px-3.5 py-2.5">
-              <dt className="text-slate-500">Records To Delete</dt>
+            <div className="flex items-center justify-between gap-4 px-3.5 py-2.5">
+              <dt className="shrink-0 text-slate-500">Records To Delete</dt>
               <dd className="font-mono text-sm font-semibold text-red-700 tabular-nums">
                 {previewCount}
               </dd>

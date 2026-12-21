@@ -8,11 +8,14 @@ export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElemen
 }
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea(
-  { label, helperText, error, id, className, rows = 3, ...props },
+  { label, helperText, error, id, required, className, rows = 3, ...props },
   ref,
 ) {
   const generatedId = useId();
   const textareaId = id ?? generatedId;
+  const errorId = `${textareaId}-error`;
+  const helperId = `${textareaId}-helper`;
+  const describedBy = error ? errorId : helperText ? helperId : undefined;
 
   return (
     <div className="w-full">
@@ -25,7 +28,10 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
         ref={ref}
         id={textareaId}
         rows={rows}
+        required={required}
+        aria-required={required ? 'true' : undefined}
         aria-invalid={error ? 'true' : undefined}
+        aria-describedby={describedBy}
         className={cn(
           'w-full rounded-lg border bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400',
           'transition-colors duration-150 focus:outline-none focus:ring-2',
@@ -38,9 +44,13 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
         {...props}
       />
       {error ? (
-        <p className="mt-1 text-xs text-red-600">{error}</p>
+        <p id={errorId} role="alert" className="mt-1 text-xs text-red-600">
+          {error}
+        </p>
       ) : helperText ? (
-        <p className="mt-1 text-xs text-slate-500">{helperText}</p>
+        <p id={helperId} className="mt-1 text-xs text-slate-500">
+          {helperText}
+        </p>
       ) : null}
     </div>
   );

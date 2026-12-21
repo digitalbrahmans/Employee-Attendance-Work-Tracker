@@ -3,28 +3,41 @@ import { cn } from '@/src/utils/cn';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
+  labelSize?: 'sm' | 'xs';
   helperText?: string;
   error?: string;
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { label, helperText, error, id, className, ...props },
+  { label, labelSize = 'sm', helperText, error, id, required, className, ...props },
   ref,
 ) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  const errorId = `${inputId}-error`;
+  const helperId = `${inputId}-helper`;
+  const describedBy = error ? errorId : helperText ? helperId : undefined;
 
   return (
     <div className="w-full">
       {label ? (
-        <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium text-slate-700">
+        <label
+          htmlFor={inputId}
+          className={cn(
+            'mb-1.5 block font-medium',
+            labelSize === 'xs' ? 'text-xs text-slate-600' : 'text-sm text-slate-700',
+          )}
+        >
           {label}
         </label>
       ) : null}
       <input
         ref={ref}
         id={inputId}
+        required={required}
+        aria-required={required ? 'true' : undefined}
         aria-invalid={error ? 'true' : undefined}
+        aria-describedby={describedBy}
         className={cn(
           'h-10 w-full rounded-lg border bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400',
           'transition-colors duration-150 focus:outline-none focus:ring-2',
@@ -37,9 +50,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         {...props}
       />
       {error ? (
-        <p className="mt-1 text-xs text-red-600">{error}</p>
+        <p id={errorId} role="alert" className="mt-1 text-xs text-red-600">
+          {error}
+        </p>
       ) : helperText ? (
-        <p className="mt-1 text-xs text-slate-500">{helperText}</p>
+        <p id={helperId} className="mt-1 text-xs text-slate-500">
+          {helperText}
+        </p>
       ) : null}
     </div>
   );

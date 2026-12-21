@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   Briefcase,
@@ -12,6 +11,7 @@ import {
 import { PageHeader } from '@/src/components/common/PageHeader';
 import {
   Button,
+  ButtonLink,
   Card,
   CardHeader,
   EmptyState,
@@ -162,15 +162,13 @@ export function MyWorkHistoryPage() {
         description="Personal website work tasks and session log (Asia/Kolkata)."
         actions={
           <>
-            <Link to={ROUTES.employeeDashboard}>
-              <Button variant="primary" leftIcon={<Play className="h-4 w-4" />}>
-                Active Sessions
-              </Button>
-            </Link>
+            <ButtonLink to={ROUTES.employeeDashboard} variant="primary" leftIcon={<Play className="h-4 w-4" />}>
+              Active Sessions
+            </ButtonLink>
             <Button
               variant="secondary"
               onClick={() => void loadHistory()}
-              disabled={loading}
+              isLoading={loading}
               leftIcon={<RefreshCw className="h-4 w-4" />}
             >
               Refresh
@@ -210,13 +208,14 @@ export function MyWorkHistoryPage() {
 
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
           <div>
-            <label htmlFor="history-search" className="mb-1 block text-xs font-medium text-slate-600">
+            <label htmlFor="history-search" className="mb-1.5 block text-xs font-medium text-slate-600">
               Search
             </label>
             <div className="relative">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                 strokeWidth={1.75}
+                aria-hidden="true"
               />
               <input
                 id="history-search"
@@ -231,6 +230,7 @@ export function MyWorkHistoryPage() {
 
           <Select
             label="Website"
+            labelSize="xs"
             value={websiteFilter}
             onChange={(event) => setWebsiteFilter(event.target.value)}
             options={websiteOptions}
@@ -238,6 +238,7 @@ export function MyWorkHistoryPage() {
 
           <Select
             label="Status"
+            labelSize="xs"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
             options={[
@@ -248,8 +249,8 @@ export function MyWorkHistoryPage() {
           />
 
           <div>
-            <label htmlFor="history-from" className="mb-1 block text-xs font-medium text-slate-600">
-              From (IST)
+            <label htmlFor="history-from" className="mb-1.5 block text-xs font-medium text-slate-600">
+              From Date (IST)
             </label>
             <input
               id="history-from"
@@ -257,13 +258,13 @@ export function MyWorkHistoryPage() {
               max={toDate || todayDateKey}
               value={fromDate}
               onChange={(event) => setFromDate(event.target.value)}
-              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
             />
           </div>
 
           <div>
-            <label htmlFor="history-to" className="mb-1 block text-xs font-medium text-slate-600">
-              To (IST)
+            <label htmlFor="history-to" className="mb-1.5 block text-xs font-medium text-slate-600">
+              To Date (IST)
             </label>
             <input
               id="history-to"
@@ -272,7 +273,7 @@ export function MyWorkHistoryPage() {
               max={todayDateKey}
               value={toDate}
               onChange={(event) => setToDate(event.target.value)}
-              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+              className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
             />
           </div>
         </div>
@@ -288,6 +289,7 @@ export function MyWorkHistoryPage() {
         <div className="mt-5">
           {error ? (
             <EmptyState
+              embedded
               icon={<AlertCircle className="h-5 w-5 text-red-600" strokeWidth={1.75} />}
               title="Unable to load work history"
               description={error}
@@ -305,6 +307,7 @@ export function MyWorkHistoryPage() {
             </div>
           ) : filteredSessions.length === 0 ? (
             <EmptyState
+              embedded
               icon={<Briefcase className="h-5 w-5" strokeWidth={1.75} />}
               title={
                 sessions.length === 0
@@ -318,11 +321,9 @@ export function MyWorkHistoryPage() {
               }
               action={
                 sessions.length === 0 ? (
-                  <Link to={ROUTES.employeeDashboard}>
-                    <Button variant="primary" leftIcon={<Play className="h-4 w-4" />}>
-                      Go to Dashboard
-                    </Button>
-                  </Link>
+                  <ButtonLink to={ROUTES.employeeDashboard} variant="primary" leftIcon={<Play className="h-4 w-4" />}>
+                    Go to Dashboard
+                  </ButtonLink>
                 ) : (
                   <Button variant="secondary" onClick={resetFilters}>
                     Reset Filters
@@ -393,8 +394,8 @@ export function MyWorkHistoryPage() {
               </div>
 
               {totalPages > 1 ? (
-                <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-4 text-xs text-slate-600">
-                  <span>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 text-xs text-slate-600">
+                  <span className="tabular-nums">
                     Page <strong className="text-slate-900">{safePage}</strong> of{' '}
                     <strong className="text-slate-900">{totalPages}</strong>
                   </span>
@@ -413,11 +414,9 @@ export function MyWorkHistoryPage() {
                       size="sm"
                       disabled={safePage >= totalPages}
                       onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                      rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
                     >
-                      <span className="inline-flex items-center gap-1.5">
-                        Next
-                        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </span>
+                      Next
                     </Button>
                   </div>
                 </div>

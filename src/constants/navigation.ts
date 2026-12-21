@@ -50,7 +50,7 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     path: ROUTES.workHistory,
     icon: 'clock',
     section: 'workspace',
-    description: 'Personal website work sessions and tracked durations',
+    description: 'Personal website work tasks and session log',
   },
   {
     id: 'admin-dashboard',

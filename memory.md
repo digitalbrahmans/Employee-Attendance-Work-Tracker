@@ -138,16 +138,22 @@
   - Created `src/hooks/useTeamActivity.ts` combining `teamPresence`, `active` `workSessions` (with optional external sessions support to avoid duplicate listeners on `AdminDashboardPage`), `websites` lookup, and `useIstClock().dateKey` for automatic IST midnight rollover.
   - Implemented `src/pages/TeamActivityPage.tsx` (live KPI cards, `All Team` / `Working` / `Available` / `Checked In` / `Not Checked In` availability filters, search, multi-website task cards, zero session timers/start-end timestamps) and wired live `Checked In Today` and `Available Employees` KPIs in `src/pages/admin/AdminDashboardPage.tsx`.
 
-- **Phase 9 (Admin Reports & CSV Export — Implemented, Pending Live Verification):**
+- **Phase 9 (Admin Reports & CSV Export — Completed & Live-Verified):**
   - Added pure IST date-range helpers (`shiftISTDateKey`, `getISTMonthStartDateKey`, `enumerateISTDateKeys`) in `src/utils/timezone.ts`.
   - Added `src/utils/csvExport.ts` (`sanitizeCsvCell`, `buildCsvContent`, `downloadCsvFile`) implementing RFC 4180 quoting, UTF-8 BOM, iframe-safe anchor downloads, and spreadsheet formula injection neutralization (`=`, `+`, `-`, `@`, `\t`, `\r`).
   - Added `src/services/reportService.ts` (`fetchAdminReportDataset`, `buildAttendanceReportRows`, `buildWorkSessionReportRows`, `buildReportSummaries`, `buildAttendanceReportCsv`, `buildWorkSessionsReportCsv`) using bounded one-time `getDocs` queries (`limit(501)`, `teamPresence`, `websites`, `attendance`, `workSessions` by IST `dateKey`) with zero `users` PII reads, zero `firebase-admin` IAM dependencies, and zero session timer/duration/timestamp UI exposure.
   - Added `src/hooks/useAdminReports.ts` and replaced `src/pages/admin/ReportsPage.tsx` with responsive desktop/mobile Attendance, Work Tasks, and Summary Breakdown views, IST presets, filters, pagination, and one-click filtered CSV exports.
+  - **Live Manual Verification Passed:** Verified both Attendance CSV and Work Sessions CSV downloads in Microsoft Excel (IST dates, employee IDs/names, statuses, websites, task descriptions) and confirmed Employee `DB002` redirects cleanly away from `/reports`.
+
+- **Phase 10 (UI Polish, Responsive & Accessibility Audit — Implemented & Static Audit Passed, Pending Browser Verification):**
+  - Hardened shared UI primitives (`Button`, `ButtonLink`, `Input`, `Select`, `Textarea`, `Modal`, `EmptyState`, `ToastContext`) and layout navigation (`AppShell` skip link, `Sidebar` drawer focus restoration & `aria-expanded`) with full keyboard focus trapping, `aria-describedby` error/helper wiring, body scroll locking, and `prefers-reduced-motion` support.
+  - Eliminated nested `<Link><Button>` interactive elements using semantic `ButtonLink`, standardized `role="tablist"`/`role="tab"`/`aria-selected` with `focus-visible` outlines, aligned `xs` filter labels and `rightIcon` pagination across all employee and admin views, fixed narrow `375px` layout wrapping (`SettingsPage`, `DeleteAttendanceModal`, `ReportsPage`, `TeamActivityPage`), and verified `T10.4` codebase compliance with `rules.md`.
 
 ### Pending Work
-- Live browser verification of Phase 9 (`T9.1`–`T9.4`) with Admin `DB001` and Employee `DB002` (plus any remaining smoke tests on `T4.2` / `T6.1` / `T6.4` / `T7.1`–`T7.6`).
+- Phase 10 manual browser & device verification (`T10.1`–`T10.3` at `375px`/`768px`/`1280px+` and keyboard walkthrough).
+- Remaining live verification items (`T4.2` / `T6.1` / `T6.4` / `T7.1`–`T7.6`).
 - Data Cleanup / Manual Deletion / Automatic Deletion / 7-day Retention work remains **postponed** for a future phase.
-- Phases 10 through 12 (`T10.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started`.
+- Phases 11 through 12 (`T11.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started`.
 
 ---
 

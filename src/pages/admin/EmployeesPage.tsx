@@ -20,6 +20,7 @@ import { EmployeeAvatar } from '@/src/components/domain/employees/EmployeeAvatar
 import { ToggleEmployeeStatusModal } from '@/src/components/domain/employees/ToggleEmployeeStatusModal';
 import {
   Button,
+  ButtonLink,
   Card,
   EmployeeIdChip,
   EmptyState,
@@ -225,6 +226,7 @@ export function EmployeesPage() {
             <div className="w-full sm:w-44">
               <Select
                 label="Account status"
+                labelSize="xs"
                 value={statusFilter}
                 onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
                 options={[
@@ -238,6 +240,7 @@ export function EmployeesPage() {
             <div className="w-full sm:w-48">
               <Select
                 label="Sort order"
+                labelSize="xs"
                 value={sortBy}
                 onChange={(event) => setSortBy(event.target.value as SortOption)}
                 options={[
@@ -285,6 +288,7 @@ export function EmployeesPage() {
       ) : loadError ? (
         <Card>
           <EmptyState
+            embedded
             icon={<AlertCircle className="h-5 w-5 text-red-600" strokeWidth={1.75} />}
             title="Unable to load employees"
             description="Check your connection and Firestore Security Rules, then try again."
@@ -302,6 +306,7 @@ export function EmployeesPage() {
       ) : employees.length === 0 ? (
         <Card>
           <EmptyState
+            embedded
             icon={<Users className="h-5 w-5" strokeWidth={1.75} />}
             title="No employee profiles yet"
             description="Create an employee Authentication user in Firebase Console and register their profile here to generate their DB### ID."
@@ -315,6 +320,7 @@ export function EmployeesPage() {
       ) : filteredEmployees.length === 0 ? (
         <Card>
           <EmptyState
+            embedded
             icon={<Search className="h-5 w-5" strokeWidth={1.75} />}
             title="No matching employees"
             description="No employee profiles matched your current search or status filter."
@@ -405,16 +411,15 @@ export function EmployeesPage() {
                       </td>
                       <td className="px-4 py-3.5 whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
-                          <Link to={getEmployeeProfileRoute(emp.uid)}>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              aria-label={`View profile for ${emp.name}`}
-                              leftIcon={<Eye className="h-3.5 w-3.5" />}
-                            >
-                              Profile
-                            </Button>
-                          </Link>
+                          <ButtonLink
+                            to={getEmployeeProfileRoute(emp.uid)}
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`View profile for ${emp.name}`}
+                            leftIcon={<Eye className="h-3.5 w-3.5" />}
+                          >
+                            Profile
+                          </ButtonLink>
                           <Button
                             variant="ghost"
                             size="sm"
@@ -428,6 +433,7 @@ export function EmployeesPage() {
                             variant="ghost"
                             size="sm"
                             disabled={isSelf && emp.status === 'active'}
+                            aria-label={`${emp.status === 'active' ? 'Deactivate' : 'Activate'} ${emp.name}`}
                             title={
                               isSelf && emp.status === 'active'
                                 ? 'Cannot deactivate your own signed-in Admin account'
@@ -505,14 +511,19 @@ export function EmployeesPage() {
                     />
 
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Link to={getEmployeeProfileRoute(emp.uid)}>
-                        <Button variant="secondary" size="sm" leftIcon={<Eye className="h-3.5 w-3.5" />}>
-                          Profile
-                        </Button>
-                      </Link>
+                      <ButtonLink
+                        to={getEmployeeProfileRoute(emp.uid)}
+                        variant="secondary"
+                        size="sm"
+                        aria-label={`View profile for ${emp.name}`}
+                        leftIcon={<Eye className="h-3.5 w-3.5" />}
+                      >
+                        Profile
+                      </ButtonLink>
                       <Button
                         variant="secondary"
                         size="sm"
+                        aria-label={`Edit ${emp.name}`}
                         onClick={() => setEditingEmployee(emp)}
                         leftIcon={<Pencil className="h-3.5 w-3.5" />}
                       >
@@ -522,6 +533,7 @@ export function EmployeesPage() {
                         variant={emp.status === 'active' ? 'danger' : 'primary'}
                         size="sm"
                         disabled={isSelf && emp.status === 'active'}
+                        aria-label={`${emp.status === 'active' ? 'Deactivate' : 'Activate'} ${emp.name}`}
                         onClick={() => setTogglingEmployee(emp)}
                       >
                         {emp.status === 'active' ? 'Deactivate' : 'Activate'}
@@ -558,9 +570,9 @@ export function EmployeesPage() {
                   size="sm"
                   disabled={currentPage >= totalPages}
                   onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+                  rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
                 >
-                  <span>Next</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  Next
                 </Button>
               </div>
             </div>

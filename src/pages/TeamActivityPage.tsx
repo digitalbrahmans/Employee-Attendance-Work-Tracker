@@ -98,7 +98,7 @@ export function TeamActivityPage() {
         title="Team Activity"
         description="Real-time view of checked-in employees, available staff, and active client website tasks."
         actions={
-          <div className="text-right">
+          <div className="text-left sm:text-right">
             <p className="text-xs font-medium text-slate-500">IST Date</p>
             <p className="font-mono text-sm font-semibold text-slate-900 tabular-nums">
               {dateKey}
@@ -171,7 +171,7 @@ export function TeamActivityPage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setFilter(option.value)}
-                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                     active
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -190,6 +190,7 @@ export function TeamActivityPage() {
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               strokeWidth={1.75}
+              aria-hidden="true"
             />
             <input
               type="search"
@@ -197,7 +198,7 @@ export function TeamActivityPage() {
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Search member, DB###, website, task..."
-              className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
+              className="h-10 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/15"
             />
           </div>
         </div>
@@ -205,6 +206,7 @@ export function TeamActivityPage() {
         <div className="mt-5">
           {error ? (
             <EmptyState
+              embedded
               icon={<AlertCircle className="h-5 w-5 text-red-600" strokeWidth={1.75} />}
               title="Unable to load live team activity"
               description={error}
@@ -222,12 +224,14 @@ export function TeamActivityPage() {
             </div>
           ) : members.length === 0 ? (
             <EmptyState
+              embedded
               icon={<Users className="h-5 w-5" strokeWidth={1.75} />}
               title="No active team members found"
               description="Active team profiles will appear here automatically once team members are active in the workspace."
             />
           ) : filteredMembers.length === 0 ? (
             <EmptyState
+              embedded
               icon={<Activity className="h-5 w-5" strokeWidth={1.75} />}
               title="No matching team members"
               description="Adjust your availability filter or search query to see other team members."

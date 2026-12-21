@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { LogOut, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { BrandMark } from '@/src/assets/BrandMark';
@@ -34,18 +34,36 @@ export function Sidebar({
   const { profile, role, logout } = useAuth();
   const { showToast } = useToast();
   const [signingOut, setSigningOut] = useState(false);
+  const mobileCloseBtnRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!mobileOpen) {
       return;
     }
+
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const focusTimer = window.setTimeout(() => {
+      mobileCloseBtnRef.current?.focus();
+    }, 0);
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
         onCloseMobile();
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previousFocusRef.current?.focus();
+    };
   }, [mobileOpen, onCloseMobile]);
 
   const handleLogout = async () => {
@@ -97,17 +115,19 @@ export function Sidebar({
 
           {isMobileDrawer ? (
             <button
+              ref={mobileCloseBtnRef}
               type="button"
               onClick={onCloseMobile}
               className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
               aria-label="Close navigation menu"
             >
-              <X className="h-5 w-5" strokeWidth={1.75} />
+              <X className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
             </button>
           ) : (
             <button
               type="button"
               onClick={onToggleCollapsed}
+              aria-expanded={!collapsed}
               className={cn(
                 'hidden h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 lg:inline-flex',
                 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600',
@@ -116,15 +136,15 @@ export function Sidebar({
               title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               {collapsed ? (
-                <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} />
+                <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               ) : (
-                <PanelLeftClose className="h-4 w-4" strokeWidth={1.75} />
+                <PanelLeftClose className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               )}
             </button>
           )}
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6" aria-label="Main navigation">
+        <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4" aria-label="Main navigation">
           {SECTION_LABELS.map((section) => {
             const items = visibleItems.filter((item) => item.section === section.key);
             if (items.length === 0) {
@@ -144,6 +164,7 @@ export function Sidebar({
                         to={item.path}
                         onClick={isMobileDrawer ? onCloseMobile : undefined}
                         title={isCompact ? item.label : undefined}
+                        aria-label={isCompact ? item.label : undefined}
                         className={({ isActive }) =>
                           cn(
                             'flex items-center gap-3 rounded-lg px-2.5 py-2.5 text-sm font-medium transition-colors duration-150',
@@ -178,7 +199,9 @@ export function Sidebar({
                     <EmployeeIdChip employeeId={profile.employeeId} />
                   </div>
                   <div className="mt-1.5 flex items-center justify-between gap-2">
-                    <span className="truncate text-xs text-slate-500">{profile.designation}</span>
+                    <span className="truncate text-xs text-slate-500">
+                      {profile.designation?.trim() ? profile.designation : 'Team Member'}
+                    </span>
                     <StatusBadge
                       tone={profile.role === 'admin' ? 'working' : 'available'}
                       label={profile.role === 'admin' ? 'Admin' : 'Employee'}
@@ -189,9 +212,9 @@ export function Sidebar({
                   type="button"
                   onClick={() => void handleLogout()}
                   disabled={signingOut}
-                  className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50"
+                  className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50"
                 >
-                  <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                   <span>{signingOut ? 'Signing Out...' : 'Sign Out'}</span>
                 </button>
               </div>
@@ -202,9 +225,9 @@ export function Sidebar({
                 disabled={signingOut}
                 title={`Sign out (${profile.employeeId})`}
                 aria-label="Sign out"
-                className="flex h-9 w-full items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                className="flex h-10 w-full items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
               >
-                <LogOut className="h-4 w-4" strokeWidth={1.75} />
+                <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
             )
           ) : null}
