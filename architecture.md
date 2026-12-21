@@ -72,11 +72,11 @@ flowchart TB
 
 ### 4.1 Directory Structure
 - `src/firebase/` (`config.ts`, `client.ts`, `firestoreErrors.ts`) — Initializes Firebase App, `getAuth(app)`, and `getFirestore(app, firebaseConfig.firestoreDatabaseId)` strictly from `import.meta.env.VITE_FIREBASE_*` (`employee-tracking-system-ff6aa`, `(default)` database), plus startup `testConnection()`.
-- `src/utils/timezone.ts` — `Asia/Kolkata` (`IST`) date key (`YYYY-MM-DD`), IST date display (`DD MMM YYYY`), and attendance/audit time display (`hh:mm A IST`). Work tracking UI omits elapsed timers and session durations in favor of task-based status views.
+- `src/utils/timezone.ts` & `src/utils/csvExport.ts` — `Asia/Kolkata` (`IST`) date key (`YYYY-MM-DD`), IST range helpers (`shiftISTDateKey`, `getISTMonthStartDateKey`), and formula-safe RFC 4180 CSV export builder.
 - `src/firebase/firestoreErrors.ts` — Structured `OperationType`, `FirestoreErrorInfo`, and `handleFirestoreError()` helper.
 - `src/types/` — Shared TypeScript interfaces (`UserProfile`, `TeamPresence`, `Website`, `AttendanceRecord`, `WorkSession`, `WorkSessionLock`, `ConflictMatch`, `ActivityLog`).
 - `src/contexts/AuthContext.tsx` — Tracks `firebaseUser`, `profile`, `role`, `authReady`, and sign-in/sign-out methods; blocks access if `profile.status !== 'active'`.
-- `src/hooks/` — Custom hooks (`useTeamActivity`, `useMyWorkSessions`, `useAdminWorkMonitor`, `useWebsites`, `useTodayAttendance`, `useIstClock`).
+- `src/hooks/` — Custom hooks (`useTeamActivity`, `useMyWorkSessions`, `useAdminWorkMonitor`, `useAdminReports`, `useWebsites`, `useTodayAttendance`, `useIstClock`).
 - `src/components/` — Reusable UI primitives (buttons, modals, conflict warning dialog, status badges, tables, skeletons) and layout shell (Sidebar, Header).
 - `src/pages/` — Route views for Login, Employee Dashboard, Team Activity, My Attendance, My Work History, and Admin pages (Overview, Employees, Websites, Attendance Logs, Live Monitor, Work History & Reports).
 
@@ -322,7 +322,8 @@ flowchart TD
 To stay well within Firestore read/update limits while delivering instant live updates without exposing PII:
 - **Listener 1 (`teamPresence`):** Listen to `teamPresence` where `status == 'active'` (non-PII fields only; 3–5 documents typical, bounded `limit(200)`). Compare `presence.todayDateKey === useIstClock().dateKey` locally so IST midnight rollover resets `checkedInToday` across connected clients with zero extra writes.
 - **Listener 2 (`workSessions` active):** Listen to `workSessions` where `status == 'active'` (bounded to currently running tasks). `AdminDashboardPage` passes `useAdminWorkMonitor().activeSessions` into `useTeamActivity` so no duplicate listener is opened.
-- **Historical Views (Attendance History, Work History):** Use bounded one-time `getDocs` queries (`limit(250)`/`limit(365)`/`limit(500)`), **not** unbounded `onSnapshot` listeners.
+- **Historical & Reporting Views (`ReportsPage.tsx`, Attendance History, Work History):** Use bounded one-time `getDocs` queries (`limit(501)` truncation check on reports; single-field `dateKey` range filters + `teamPresence`/`websites` lookup with zero `users` PII reads), **not** unbounded `onSnapshot` listeners.
+- **CSV Export (`src/utils/csvExport.ts` & `src/services/reportService.ts`):** Because `firebase-admin` lacks runtime project IAM (`roles/datastore.user`), CSV exports are built client-side strictly inside the `<RequireRole allowedRoles={['admin']}>` workspace from Admin-only Firestore reads, using RFC 4180 quoting, UTF-8 BOM, and OWASP formula-injection escaping (`=`, `+`, `-`, `@`, `\t`, `\r`).
 
 ---
 

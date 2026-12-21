@@ -132,18 +132,22 @@
   - Added 7-day retention `expiresAt` support (`null` on active sessions/locks, `+7 days` on stop/release) in `src/types/index.ts`, `firebase-blueprint.json`, `firestore.rules`, and `workSessionService.ts` (automatic deletion becomes active only after manual Firestore TTL policy configuration in Firebase Console).
   - Implemented Admin-only manual attendance deletion (`allow delete: if isAdmin() && isValidId(attendanceId)` in `firestore.rules`, `previewAttendanceForDeletion` & `deleteAttendanceRecords` bounded `writeBatch` in `attendanceService.ts`, `DeleteAttendanceModal.tsx`, and trigger inside `AdminAttendanceDashboard.tsx`) with `activityLogs` (`attendance_deleted`) audit logging.
 
-- **Phase 8 (Real-Time Team Activity — Implemented, Pending Rules Publish & Live Test):**
+- **Phase 8 (Real-Time Team Activity — Completed & Live-Verified):**
   - Added non-PII `teamPresence/{uid}` projection schema (`firebase-blueprint.json`, `TeamPresence` in `src/types/index.ts`, `FIRESTORE_COLLECTIONS.teamPresence`) and hardened `firestore.rules` (`isValidTeamPresence` + strict Admin & self-sync read/write rules) without loosening `users` PII or historical `attendance` isolation.
   - Added `src/services/teamPresenceService.ts` (`subscribeToActiveTeamPresence`, `syncOwnTeamPresence`, bounded `reconcileTeamPresenceForAdmin`) and atomic `teamPresence/{uid}` synchronization in `firebaseService.ensureBootstrappedAdminProfile`, `employeeService` (`createEmployeeProfile`, `updateEmployeeProfile`, `updateEmployeeAccountStatus`), `attendanceService.checkInToday`, and `AttendanceContext.tsx`.
   - Created `src/hooks/useTeamActivity.ts` combining `teamPresence`, `active` `workSessions` (with optional external sessions support to avoid duplicate listeners on `AdminDashboardPage`), `websites` lookup, and `useIstClock().dateKey` for automatic IST midnight rollover.
   - Implemented `src/pages/TeamActivityPage.tsx` (live KPI cards, `All Team` / `Working` / `Available` / `Checked In` / `Not Checked In` availability filters, search, multi-website task cards, zero session timers/start-end timestamps) and wired live `Checked In Today` and `Available Employees` KPIs in `src/pages/admin/AdminDashboardPage.tsx`.
 
+- **Phase 9 (Admin Reports & CSV Export — Implemented, Pending Live Verification):**
+  - Added pure IST date-range helpers (`shiftISTDateKey`, `getISTMonthStartDateKey`, `enumerateISTDateKeys`) in `src/utils/timezone.ts`.
+  - Added `src/utils/csvExport.ts` (`sanitizeCsvCell`, `buildCsvContent`, `downloadCsvFile`) implementing RFC 4180 quoting, UTF-8 BOM, iframe-safe anchor downloads, and spreadsheet formula injection neutralization (`=`, `+`, `-`, `@`, `\t`, `\r`).
+  - Added `src/services/reportService.ts` (`fetchAdminReportDataset`, `buildAttendanceReportRows`, `buildWorkSessionReportRows`, `buildReportSummaries`, `buildAttendanceReportCsv`, `buildWorkSessionsReportCsv`) using bounded one-time `getDocs` queries (`limit(501)`, `teamPresence`, `websites`, `attendance`, `workSessions` by IST `dateKey`) with zero `users` PII reads, zero `firebase-admin` IAM dependencies, and zero session timer/duration/timestamp UI exposure.
+  - Added `src/hooks/useAdminReports.ts` and replaced `src/pages/admin/ReportsPage.tsx` with responsive desktop/mobile Attendance, Work Tasks, and Summary Breakdown views, IST presets, filters, pagination, and one-click filtered CSV exports.
+
 ### Pending Work
-- Live smoke test of employee edit / deactivation (`T4.2`) when needed.
-- Manually publish updated `firestore.rules` (Phases 6, 7, and 8 `teamPresence`) to `employee-tracking-system-ff6aa` in Firebase Console.
-- Run live verification for Phase 6 (`T6.1`–`T6.4`), Phase 7 (`T7.1`–`T7.6`), and Phase 8 (`T8.1`–`T8.4`) across `DB001` and `DB002`.
-- Data Cleanup / Manual Deletion / Automatic Deletion / 7-day Retention work is **postponed** for a future phase.
-- Phases 9 through 12 (`T9.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started`.
+- Live browser verification of Phase 9 (`T9.1`–`T9.4`) with Admin `DB001` and Employee `DB002` (plus any remaining smoke tests on `T4.2` / `T6.1` / `T6.4` / `T7.1`–`T7.6`).
+- Data Cleanup / Manual Deletion / Automatic Deletion / 7-day Retention work remains **postponed** for a future phase.
+- Phases 10 through 12 (`T10.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started`.
 
 ---
 

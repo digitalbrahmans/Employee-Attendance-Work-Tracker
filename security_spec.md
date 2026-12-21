@@ -36,6 +36,10 @@
     - `teamPresence/{uid}` exposes strictly 8 non-PII fields (`uid`, `employeeId`, `name`, `designation`, `status`, `todayDateKey`, `checkedInAt`, `updatedAt`) so active employees can subscribe to active teammates (`status == 'active'`) without gaining read/list access to `users` (`email`, `phoneNumber`) or historical `attendance` collections.
     - Admin creates/updates enforce `employeeId`, `name`, `designation`, and `status` consistency against `getAfter(/users/$(uid)).data`, and enforce that any non-null `checkedInAt` either preserves the existing unchanged check-in or matches `getAfter(/attendance/$(uid + '_' + todayDateKey)).data.checkedInAt`.
     - Employees can only create their own `teamPresence/{uid}` (`checkedInAt == null` or matching their `attendance` doc) and can only update `['todayDateKey', 'checkedInAt', 'updatedAt']` backed by a genuine `attendance/{uid}_{todayDateKey}` record (`getAfter`). Deletes are denied (`false`).
+11. **Admin Reporting Isolation & CSV Formula Injection Protection:**
+    - `/reports` is protected by `<RequireRole allowedRoles={['admin']} />` and `reportService.fetchAdminReportDataset()` validates `actor.role === 'admin' && actor.status === 'active'`. Under `firestore.rules`, non-admin employees attempting company-wide `attendance` or `workSessions` range queries receive `PERMISSION_DENIED`.
+    - Reporting reads `teamPresence` (8 non-PII fields) rather than `users`, ensuring employee `email` and `phoneNumber` never enter report tables or CSV exports.
+    - `sanitizeCsvCell()` escapes spreadsheet formula triggers (`=`, `+`, `-`, `@`, `\t`, `\r`, including after leading whitespace) and applies RFC 4180 double-quoting.
 
 ---
 
@@ -56,3 +60,4 @@
 13. **Unauthorized Audit Log Tampering (`activityLogs`):** Non-admin creates a log, Admin spoofs `actorEmail`, or Admin updates/deletes a log -> **Expected: `PERMISSION_DENIED`**.
 14. **Team Presence Identity / Check-In Spoofing (`teamPresence/{uid}`):** Employee writes another UID's `teamPresence`, injects extra fields (e.g. `role: 'admin'`), alters `name`/`employeeId`/`status` via self-update, or sets `checkedInAt != null` without a matching `attendance/{uid}_{todayDateKey}` document -> **Expected: `PERMISSION_DENIED`**.
 15. **Deactivated / Inactive Team Presence Listing (`teamPresence`):** Active employee queries `teamPresence` without `where('status', '==', 'active')` -> **Expected: `PERMISSION_DENIED`**; deactivated user reads/lists `teamPresence` -> **Expected: `PERMISSION_DENIED`**.
+16. **Employee Report Route / Cross-User Report Query & CSV Formula Payload:** Employee (`DB002`) navigates to `/reports` -> redirected to `/unauthorized`; Employee runs company-wide `attendance` or completed `workSessions` range query -> **Expected: `PERMISSION_DENIED`**; task description starting with `=CMD(...)` or `  +1+1` exported to CSV -> neutralized with leading `'`.

@@ -20,14 +20,14 @@
 | **Phase 5** | Attendance System | 4 | 4 | 0 | 0 | 0 | 100% |
 | **Phase 6** | Website Management | 4 | 2 | 2 | 0 | 0 | 50% |
 | **Phase 7** | Work Tracking (Task-Based + Retention Prep) | 6 | 0 | 6 | 0 | 0 | 0% |
-| **Phase 8** | Real-Time Team Activity | 4 | 0 | 4 | 0 | 0 | 0% |
-| **Phase 9** | Reports & CSV Export | 4 | 0 | 0 | 0 | 4 | 0% |
+| **Phase 8** | Real-Time Team Activity | 4 | 4 | 0 | 0 | 0 | 100% |
+| **Phase 9** | Reports & CSV Export | 4 | 0 | 4 | 0 | 0 | 0% |
 | **Phase 10** | UI Polish & Responsive Design | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 11** | Security Testing | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 12** | Deployment | 3 | 0 | 0 | 0 | 3 | 0% |
-| **Total** | **All Phases** | **51** | **22** | **13** | **1** | **15** | **43%** |
+| **Total** | **All Phases** | **51** | **26** | **13** | **1** | **11** | **51%** |
 
-> **Audit Note:** Phases 1–8 core implementation is in place in the codebase (except T4.3 deferred for IAM). Only live Firebase/browser-verified tasks carry `[x]`. Tasks implemented in code and verified with static lint/rules/build checks (`T4.2`, `T6.1`, `T6.4`, `T7.1`–`T7.6`, `T8.1`–`T8.4`) remain `[~]` until updated `firestore.rules` are manually published and tested live with `DB001` and `DB002`. Any further Data Cleanup, Manual Deletion, Automatic Deletion, or 7-Day Retention work is postponed to a future phase.
+> **Audit Note:** Phases 1–9 core implementation is in place in the codebase (except T4.3 deferred for IAM). Only live-verified tasks carry `[x]` (including Phase 8 verified live by user). Phase 9 tasks (`T9.1`–`T9.4`) remain `[~]` until live Admin `DB001` & Employee `DB002` browser testing completes. Further Data Cleanup, Manual Deletion, Automatic Deletion, or 7-Day Retention work remains postponed to a future phase.
 
 ---
 
@@ -165,34 +165,34 @@
 ## Phase 8: Real-Time Team Activity
 
 - **T8.1** — Build non-PII `teamPresence/{uid}` projection (`teamPresenceService.ts`, hardened `firestore.rules`, atomic sync in `firebaseService.ts`, `employeeService.ts`, `attendanceService.ts`, and `AttendanceContext.tsx`) plus `useTeamActivity` hook (`src/hooks/useTeamActivity.ts`) subscribing to active `teamPresence` and `active` `workSessions` via Firestore `onSnapshot` (with IST midnight rollover refresh).
-  - **Priority:** P0 | **Dependencies:** T4.1, T5.1, T7.1 | **Status:** `[~]` In Progress (Implemented & lint/rules/build verified; awaiting manual `firestore.rules` publish and live Firestore multi-user test)
+  - **Priority:** P0 | **Dependencies:** T4.1, T5.1, T7.1 | **Status:** `[x]` Completed (Live-verified)
   - **Acceptance Criteria:** Cleanly combines team state (`Working`, `Available`, `Not Checked In`) without exposing `users` PII (`email`, `phoneNumber`) or historical `attendance`, with zero memory leaks or duplicate listeners.
 - **T8.2** — Build `TeamActivityPage.tsx` accessible to all authenticated employees and Admin, displaying Employee Name, Designation, `DB###` ID, Today's Attendance Status + IST check-in time, Availability, Current Websites, and Active Task Descriptions (task-based UI without session timers or start/end times).
-  - **Priority:** P0 | **Dependencies:** T8.1 | **Status:** `[~]` In Progress (Implemented & lint/build verified; awaiting rules publish & live verification)
+  - **Priority:** P0 | **Dependencies:** T8.1 | **Status:** `[x]` Completed (Live-verified)
   - **Acceptance Criteria:** Updates in real time (< 2s) when any teammate checks in or starts/stops a website session.
 - **T8.3** — Connect real-time KPI cards (`Checked In Today`, `Active Work Sessions`, `Available Employees`, `Active Client Websites`) and Live Work Monitor table inside `AdminDashboardPage.tsx`.
-  - **Priority:** P0 | **Dependencies:** T8.1 | **Status:** `[~]` In Progress (Implemented & lint/build verified; awaiting rules publish & live verification)
+  - **Priority:** P0 | **Dependencies:** T8.1 | **Status:** `[x]` Completed (Live-verified)
   - **Acceptance Criteria:** Admin sees live company-wide activity and active tasks at a glance without duplicate listeners.
 - **T8.4** — Add `Available` / `Working` / `Checked In` / `Not Checked In` availability filters and live search on `TeamActivityPage.tsx` so teammates and Admin can quickly identify idle/checked-in staff.
-  - **Priority:** P1 | **Dependencies:** T8.2 | **Status:** `[~]` In Progress (Implemented & lint/build verified; awaiting rules publish & live verification)
+  - **Priority:** P1 | **Dependencies:** T8.2 | **Status:** `[x]` Completed (Live-verified)
   - **Acceptance Criteria:** Filtering by "Available" accurately lists active employees checked in today with 0 active sessions.
 
 ---
 
 ## Phase 9: Reports & CSV Export
 
-- **T9.1** — Build Admin `ReportsPage.tsx` displaying filterable company-wide Work History and summary aggregations (hours per employee, hours per website, attendance summary).
-  - **Priority:** P1 | **Dependencies:** T5.4, T7.1 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Filters by IST date range, employee, website, and session status return accurate totals.
-- **T9.2** — Implement `GET /api/admin/reports/export` (or verified CSV builder) supporting `type=attendance` and `type=sessions` with CSV injection protection (escaping formula prefixes `=`, `+`, `-`, `@`).
-  - **Priority:** P1 | **Dependencies:** T9.1 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Downloads valid UTF-8 `.csv` files with IST-formatted timestamps and proper RFC 4180 quoting.
-- **T9.3** — Wire Attendance CSV Export and Work Sessions CSV Export buttons in Admin UI with loading states and empty-result handling.
-  - **Priority:** P1 | **Dependencies:** T9.2 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Admin can export filtered datasets in 1 click.
-- **T9.4** — Verify non-Admin users are blocked from report aggregation & CSV export endpoints (`403 Forbidden`).
-  - **Priority:** P0 | **Dependencies:** T9.2 | **Status:** `[ ]` Not Started
-  - **Acceptance Criteria:** Employee role calling `/api/admin/reports/export` receives `403`.
+- **T9.1** — Build Admin `ReportsPage.tsx` (`reportService.ts`, `useAdminReports.ts`) displaying IST-filtered company-wide Attendance Reports, task-based Work Session Reports, and Employee/Website task-based summary aggregations (no timers, elapsed durations, or session start/end timestamps).
+  - **Priority:** P1 | **Dependencies:** T5.4, T7.1 | **Status:** `[~]` In Progress (Implemented & lint/rules/build verified; awaiting live Admin `DB001` & Employee `DB002` testing)
+  - **Acceptance Criteria:** Filters by IST date range, employee, website, attendance status, and session status return accurate totals without exposing employee PII (`email`, `phoneNumber`).
+- **T9.2** — Implement Admin-verified CSV builder & sanitizer (`src/utils/csvExport.ts` + `buildAttendanceReportCsv` / `buildWorkSessionsReportCsv` in `reportService.ts`) supporting Attendance and Work Sessions exports with RFC 4180 quoting, UTF-8 BOM, and spreadsheet formula injection protection (`=`, `+`, `-`, `@`, `\t`, `\r`).
+  - **Priority:** P1 | **Dependencies:** T9.1 | **Status:** `[~]` In Progress (Implemented & lint/build verified; awaiting live download verification)
+  - **Acceptance Criteria:** Downloads valid UTF-8 `.csv` files with IST-formatted timestamps/dates, neutralized formula prefixes, and zero `firebase-admin` IAM dependencies.
+- **T9.3** — Wire Attendance CSV Export and Work Sessions CSV Export buttons in `ReportsPage.tsx` with loading states, filtered-dataset export, and empty-result handling.
+  - **Priority:** P1 | **Dependencies:** T9.2 | **Status:** `[~]` In Progress (Implemented & lint/build verified; awaiting live verification)
+  - **Acceptance Criteria:** Admin can export filtered Attendance and Work Session datasets in 1 click without affecting UI pagination.
+- **T9.4** — Verify non-Admin users are blocked from `/reports`, Admin report queries, and CSV export (`RequireRole allowedRoles={['admin']}` + `firestore.rules` `isAdmin()`).
+  - **Priority:** P0 | **Dependencies:** T9.2 | **Status:** `[~]` In Progress (Enforced via route guard, client Admin guard, and `firestore.rules`; awaiting live `DB002` verification)
+  - **Acceptance Criteria:** Employee (`DB002`) navigating to `/reports` redirects to `/unauthorized`, and direct Firestore company-wide report queries fail with `PERMISSION_DENIED`.
 
 ---
 

@@ -34,6 +34,55 @@ export function getISTDateKey(date: Date = new Date()): string {
 }
 
 /**
+ * Shifts a YYYY-MM-DD IST dateKey by deltaDays using calendar-safe UTC math.
+ */
+export function shiftISTDateKey(dateKey: string, deltaDays: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey.trim());
+  if (!match) {
+    return getISTDateKey();
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const utc = new Date(Date.UTC(year, month - 1, day + deltaDays));
+  const y = String(utc.getUTCFullYear()).padStart(4, '0');
+  const m = String(utc.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(utc.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Returns YYYY-MM-01 for the month containing the given IST dateKey.
+ */
+export function getISTMonthStartDateKey(dateKey: string = getISTDateKey()): string {
+  const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(dateKey.trim());
+  if (!match) {
+    return `${getISTDateKey().slice(0, 7)}-01`;
+  }
+  return `${match[1]}-${match[2]}-01`;
+}
+
+/**
+ * Enumerates inclusive YYYY-MM-DD keys between fromDateKey and toDateKey up to maxDays.
+ */
+export function enumerateISTDateKeys(
+  fromDateKey: string,
+  toDateKey: string,
+  maxDays = 31,
+): string[] {
+  if (!fromDateKey || !toDateKey || fromDateKey > toDateKey) {
+    return [];
+  }
+  const result: string[] = [];
+  let cursor = fromDateKey;
+  while (cursor <= toDateKey && result.length < maxDays) {
+    result.push(cursor);
+    cursor = shiftISTDateKey(cursor, 1);
+  }
+  return result;
+}
+
+/**
  * Formats a readable IST date header (e.g. "Tuesday, 15 Dec 2026").
  */
 export function formatISTFullDate(date: Date = new Date()): string {
