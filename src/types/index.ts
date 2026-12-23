@@ -31,6 +31,7 @@ export interface TeamPresence {
   employeeId: string;
   name: string;
   designation: string;
+  photoURL?: string;
   status: AccountStatus;
   todayDateKey: string;
   checkedInAt: TimestampLike | Date | string | null;

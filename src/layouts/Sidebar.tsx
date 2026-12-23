@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { LogOut, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { BrandMark } from '@/src/assets/BrandMark';
+import { EmployeeAvatar } from '@/src/components/domain/employees/EmployeeAvatar';
 import { EmployeeIdChip, StatusBadge } from '@/src/components/ui';
 import { NavIcon } from '@/src/components/navigation/NavIcon';
 import { APP_NAME, APP_SUBTITLE } from '@/src/constants/app';
@@ -194,18 +195,31 @@ export function Sidebar({
             !isCompact ? (
               <div className="space-y-2.5">
                 <div className="rounded-lg bg-slate-50 px-3 py-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-xs font-semibold text-slate-900">{profile.name}</p>
-                    <EmployeeIdChip employeeId={profile.employeeId} />
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between gap-2">
-                    <span className="truncate text-xs text-slate-500">
-                      {profile.designation?.trim() ? profile.designation : 'Team Member'}
-                    </span>
-                    <StatusBadge
-                      tone={profile.role === 'admin' ? 'working' : 'available'}
-                      label={profile.role === 'admin' ? 'Admin' : 'Employee'}
+                  <div className="flex items-center gap-2.5">
+                    <EmployeeAvatar
+                      name={profile.name}
+                      photoURL={profile.photoURL}
+                      status={profile.status}
+                      size="sm"
+                      shape="circle"
                     />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-xs font-semibold text-slate-900">
+                          {profile.name}
+                        </p>
+                        <EmployeeIdChip employeeId={profile.employeeId} />
+                      </div>
+                      <div className="mt-1 flex items-center justify-between gap-2">
+                        <span className="truncate text-xs text-slate-500">
+                          {profile.designation?.trim() ? profile.designation : 'Team Member'}
+                        </span>
+                        <StatusBadge
+                          tone={profile.role === 'admin' ? 'working' : 'available'}
+                          label={profile.role === 'admin' ? 'Admin' : 'Employee'}
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
                 <button
@@ -219,16 +233,32 @@ export function Sidebar({
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                disabled={signingOut}
-                title={`Sign out (${profile.employeeId})`}
-                aria-label="Sign out"
-                className="flex h-10 w-full items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-              >
-                <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </button>
+              <div className="flex flex-col items-center gap-2">
+                <Link
+                  to={ROUTES.profile}
+                  title={`My Profile (${profile.name})`}
+                  aria-label="My Profile"
+                  className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                >
+                  <EmployeeAvatar
+                    name={profile.name}
+                    photoURL={profile.photoURL}
+                    status={profile.status}
+                    size="sm"
+                    shape="circle"
+                  />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  disabled={signingOut}
+                  title={`Sign out (${profile.employeeId})`}
+                  aria-label="Sign out"
+                  className="flex h-10 w-full items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+                >
+                  <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
             )
           ) : null}
         </div>

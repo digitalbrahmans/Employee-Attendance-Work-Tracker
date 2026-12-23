@@ -20,6 +20,7 @@ import {
   isValidEmployeeName,
   isValidFirebaseUid,
   isValidPhoneNumber,
+  isValidPhotoUrl,
 } from '@/src/utils/validators';
 
 export class EmployeeServiceError extends Error {
@@ -56,6 +57,10 @@ export interface ActorIdentity {
 
 export interface UpdateOwnProfileInput {
   name: string;
+}
+
+export interface UpdateOwnProfilePhotoInput {
+  photoURL: string;
 }
 
 export interface EmployeeActivitySnapshot {
@@ -521,6 +526,7 @@ export async function updateEmployeeProfile(
           employeeId: nextEmployeeId,
           name,
           designation,
+          photoURL: (current.photoURL ?? '').trim(),
           status: current.status,
           todayDateKey: '',
           checkedInAt: null,
@@ -616,6 +622,7 @@ export async function updateEmployeeAccountStatus(
           employeeId: existing.employeeId.trim().toUpperCase(),
           name: existing.name.trim(),
           designation: (existing.designation ?? '').trim(),
+          photoURL: (existing.photoURL ?? '').trim(),
           status: nextStatus,
           todayDateKey: '',
           checkedInAt: null,
@@ -740,6 +747,7 @@ export async function updateOwnProfile(
           employeeId: current.employeeId.trim().toUpperCase(),
           name: trimmedName,
           designation: (current.designation ?? '').trim(),
+          photoURL: (current.photoURL ?? '').trim(),
           status: 'active',
           todayDateKey: '',
           checkedInAt: null,
@@ -777,6 +785,127 @@ export async function updateOwnProfile(
       throw new EmployeeServiceError(
         'OPERATION_FAILED',
         wrapped instanceof Error ? wrapped.message : 'Unable to save profile changes right now.',
+      );
+    }
+  }
+}
+
+export async function updateOwnProfilePhoto(
+  uid: string,
+  input: UpdateOwnProfilePhotoInput,
+): Promise<UserProfile> {
+  const safeUid = uid.trim();
+  const trimmedPhotoUrl = input.photoURL.trim();
+
+  if (!isValidFirebaseUid(safeUid)) {
+    throw new EmployeeServiceError('INVALID_UID', 'Invalid user account identifier.');
+  }
+
+  const currentAuthUid = getFirebaseAuth()?.currentUser?.uid;
+  if (!currentAuthUid || currentAuthUid !== safeUid) {
+    throw new EmployeeServiceError(
+      'AUTH_MISMATCH',
+      'You can only update your own signed-in profile photo.',
+    );
+  }
+
+  if (!isValidPhotoUrl(trimmedPhotoUrl)) {
+    throw new EmployeeServiceError(
+      'INVALID_PHOTO_URL',
+      'Enter a valid publicly accessible HTTPS image URL (maximum 500 characters).',
+    );
+  }
+
+  const db = requireFirestoreDb();
+  let unchangedSnapshot: UserProfile | null = null;
+
+  try {
+    await runTransaction(db, async (transaction) => {
+      const userRef = firebaseService.userDoc(safeUid);
+      const teamPresenceRef = firebaseService.teamPresenceDoc(safeUid);
+
+      const [userSnap, teamPresenceSnap] = await Promise.all([
+        transaction.get(userRef),
+        transaction.get(teamPresenceRef),
+      ]);
+
+      if (!userSnap.exists()) {
+        throw new EmployeeServiceError('NOT_FOUND', 'Your employee profile could not be found.');
+      }
+
+      const current = userSnap.data();
+      if (current.status !== 'active') {
+        throw new EmployeeServiceError(
+          'ACCOUNT_INACTIVE',
+          'Inactive accounts cannot update profile photo settings.',
+        );
+      }
+
+      if ((current.photoURL ?? '').trim() === trimmedPhotoUrl) {
+        unchangedSnapshot = current;
+        return;
+      }
+
+      const now = serverTimestamp();
+
+      // Strictly update only photoURL and updatedAt on users/{uid}; name and protected fields remain untouched.
+      transaction.update(userRef, {
+        photoURL: trimmedPhotoUrl,
+        updatedAt: now,
+      });
+
+      // Keep non-PII Team Activity projection synced atomically.
+      if (teamPresenceSnap.exists()) {
+        transaction.update(teamPresenceRef, {
+          photoURL: trimmedPhotoUrl,
+          updatedAt: now,
+        });
+      } else {
+        transaction.set(teamPresenceRef, {
+          uid: safeUid,
+          employeeId: current.employeeId.trim().toUpperCase(),
+          name: current.name.trim(),
+          designation: (current.designation ?? '').trim(),
+          photoURL: trimmedPhotoUrl,
+          status: 'active',
+          todayDateKey: '',
+          checkedInAt: null,
+          updatedAt: now,
+        });
+      }
+    });
+
+    if (unchangedSnapshot) {
+      return unchangedSnapshot;
+    }
+
+    const updated = await firebaseService.getUserProfile(safeUid);
+    if (!updated) {
+      throw new EmployeeServiceError(
+        'NOT_FOUND',
+        'Updated profile photo was saved, but the profile could not be reloaded.',
+      );
+    }
+    return updated;
+  } catch (error) {
+    if (error instanceof EmployeeServiceError) {
+      throw error;
+    }
+    const raw = error instanceof Error ? error.message : String(error);
+    if (raw.includes('permission-denied') || raw.includes('Missing or insufficient permissions')) {
+      throw new EmployeeServiceError(
+        'PERMISSION_DENIED',
+        'Profile photo update was rejected by Firestore Security Rules. Verify your account is active and latest rules are published.',
+      );
+    }
+    try {
+      handleFirestoreError(error, OperationType.UPDATE, `${FIRESTORE_COLLECTIONS.users}/${safeUid}`);
+    } catch (wrapped) {
+      throw new EmployeeServiceError(
+        'OPERATION_FAILED',
+        wrapped instanceof Error
+          ? wrapped.message
+          : 'Unable to save profile photo changes right now.',
       );
     }
   }

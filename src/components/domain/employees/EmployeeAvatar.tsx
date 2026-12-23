@@ -24,6 +24,7 @@ export function EmployeeAvatar({
   size = 'md',
   shape = 'rounded',
   className,
+  onImageStatusChange,
 }: {
   name: string;
   photoURL?: string;
@@ -31,12 +32,22 @@ export function EmployeeAvatar({
   size?: 'sm' | 'md' | 'lg' | 'xl';
   shape?: 'rounded' | 'circle';
   className?: string;
+  onImageStatusChange?: (status: 'idle' | 'loading' | 'loaded' | 'error') => void;
 }) {
+  const trimmedUrl = (photoURL ?? '').trim();
+  const isUrlValid = Boolean(trimmedUrl && isValidPhotoUrl(trimmedUrl));
   const [imageError, setImageError] = useState(false);
 
   useEffect(() => {
     setImageError(false);
-  }, [photoURL]);
+    if (!trimmedUrl) {
+      onImageStatusChange?.('idle');
+    } else if (!isUrlValid) {
+      onImageStatusChange?.('error');
+    } else {
+      onImageStatusChange?.('loading');
+    }
+  }, [trimmedUrl, isUrlValid, onImageStatusChange]);
 
   const shapeClass =
     shape === 'circle'
@@ -52,8 +63,7 @@ export function EmployeeAvatar({
     xl: 'h-20 w-20 text-xl',
   }[size];
 
-  const trimmedUrl = (photoURL ?? '').trim();
-  const canRenderImage = Boolean(trimmedUrl && isValidPhotoUrl(trimmedUrl) && !imageError);
+  const canRenderImage = isUrlValid && !imageError;
 
   return (
     <div
@@ -69,7 +79,12 @@ export function EmployeeAvatar({
         <img
           src={trimmedUrl}
           alt=""
-          onError={() => setImageError(true)}
+          referrerPolicy="no-referrer"
+          onLoad={() => onImageStatusChange?.('loaded')}
+          onError={() => {
+            setImageError(true);
+            onImageStatusChange?.('error');
+          }}
           className={cn('h-full w-full object-cover', shapeClass)}
         />
       ) : (

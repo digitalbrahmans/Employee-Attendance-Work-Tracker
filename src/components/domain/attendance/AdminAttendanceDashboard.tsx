@@ -37,6 +37,7 @@ interface DailyTeamRow {
   employeeId: string;
   employeeName: string;
   designation: string;
+  photoURL?: string;
   accountStatus: 'active' | 'inactive';
   checkedIn: boolean;
   record: AttendanceRecord | null;
@@ -181,6 +182,7 @@ export function AdminAttendanceDashboard() {
           employeeId: emp.employeeId,
           employeeName: emp.name,
           designation: emp.designation,
+          photoURL: emp.photoURL,
           accountStatus: emp.status,
           checkedIn: rec !== null,
           record: rec,
@@ -680,7 +682,7 @@ export function AdminAttendanceDashboard() {
                         </td>
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-3">
-                            <EmployeeAvatar name={row.employeeName} />
+                            <EmployeeAvatar name={row.employeeName} photoURL={row.photoURL} />
                             <div className="min-w-0">
                               <p className="truncate font-medium text-slate-900">
                                 {row.employeeName}
@@ -715,7 +717,7 @@ export function AdminAttendanceDashboard() {
                   <div key={row.uid} className="space-y-2.5 p-4">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <EmployeeAvatar name={row.employeeName} />
+                        <EmployeeAvatar name={row.employeeName} photoURL={row.photoURL} />
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-slate-900">
                             {row.employeeName}

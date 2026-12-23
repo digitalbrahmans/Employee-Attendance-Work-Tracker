@@ -67,12 +67,18 @@ export function isValidHttpUrl(value: string): boolean {
   }
 }
 
+const PUBLIC_HTTPS_URL_REGEX =
+  /^https:\/\/([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+([a-zA-Z]{2,63}|[xX][nN]--[a-zA-Z0-9]{2,59})(:[1-9][0-9]{0,4})?([/?#][^\s]*)?$/;
+
 export function isValidPhotoUrl(value: string): boolean {
   const trimmed = value.trim();
   if (!trimmed) {
     return true;
   }
-  if (trimmed.length > 500 || /\s/.test(trimmed)) {
+  if (trimmed.length > VALIDATION_LIMITS.photoUrlMax || /\s/.test(trimmed)) {
+    return false;
+  }
+  if (!PUBLIC_HTTPS_URL_REGEX.test(trimmed)) {
     return false;
   }
   try {

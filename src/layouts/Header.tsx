@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CalendarCheck, CheckCircle2, LogOut, Menu } from 'lucide-react';
+import { EmployeeAvatar } from '@/src/components/domain/employees/EmployeeAvatar';
 import { Button, EmployeeIdChip } from '@/src/components/ui';
 import { ROUTE_TITLES } from '@/src/constants/navigation';
 import { ROUTES } from '@/src/constants/routes';
@@ -101,10 +102,21 @@ export function Header({ onOpenMobileMenu }: HeaderProps) {
 
         {profile ? (
           <div className="flex items-center gap-2.5">
-            <div className="hidden items-center gap-2 md:flex">
+            <Link
+              to={ROUTES.profile}
+              className="hidden items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 md:flex"
+              title="Open My Profile"
+            >
+              <EmployeeAvatar
+                name={profile.name}
+                photoURL={profile.photoURL}
+                size="sm"
+                shape="circle"
+                className="h-8 w-8"
+              />
               <span className="text-sm font-medium text-slate-700">{profile.name}</span>
               <EmployeeIdChip employeeId={profile.employeeId} />
-            </div>
+            </Link>
             <Button
               variant="secondary"
               size="sm"

@@ -90,12 +90,15 @@ export async function syncOwnTeamPresence(
     const trimmedName = profile.name.trim();
     const trimmedDesignation = (profile.designation ?? '').trim();
 
+    const trimmedPhotoUrl = (profile.photoURL ?? '').trim();
+
     if (!snap.exists()) {
       await setDoc(presenceRef, {
         uid: profile.uid,
         employeeId: normalizedEmployeeId,
         name: trimmedName,
         designation: trimmedDesignation,
+        photoURL: trimmedPhotoUrl,
         status: 'active',
         todayDateKey: hasTodayCheckIn ? todayRecord.dateKey : '',
         checkedInAt: hasTodayCheckIn ? todayRecord.checkedInAt : null,
@@ -115,6 +118,7 @@ export async function syncOwnTeamPresence(
           existing.employeeId !== normalizedEmployeeId ||
           existing.name !== trimmedName ||
           existing.designation !== trimmedDesignation ||
+          (existing.photoURL ?? '') !== trimmedPhotoUrl ||
           existing.status !== profile.status;
 
         if (needsCheckInSync || needsIdentitySync) {
@@ -122,6 +126,7 @@ export async function syncOwnTeamPresence(
             employeeId: normalizedEmployeeId,
             name: trimmedName,
             designation: trimmedDesignation,
+            photoURL: trimmedPhotoUrl,
             status: profile.status,
             todayDateKey: todayRecord.dateKey,
             checkedInAt: todayRecord.checkedInAt,
@@ -143,6 +148,7 @@ export async function syncOwnTeamPresence(
         existing.employeeId !== normalizedEmployeeId ||
         existing.name !== trimmedName ||
         existing.designation !== trimmedDesignation ||
+        (existing.photoURL ?? '') !== trimmedPhotoUrl ||
         existing.status !== profile.status ||
         existing.todayDateKey === todayDateKey;
 
@@ -151,6 +157,7 @@ export async function syncOwnTeamPresence(
           employeeId: normalizedEmployeeId,
           name: trimmedName,
           designation: trimmedDesignation,
+          photoURL: trimmedPhotoUrl,
           status: profile.status,
           ...(existing.todayDateKey === todayDateKey
             ? { todayDateKey: '', checkedInAt: null }
@@ -212,6 +219,7 @@ export async function reconcileTeamPresenceForAdmin(todayDateKey: string): Promi
     const normalizedEmployeeId = user.employeeId.trim().toUpperCase();
     const trimmedName = user.name.trim();
     const trimmedDesignation = (user.designation ?? '').trim();
+    const trimmedPhotoUrl = (user.photoURL ?? '').trim();
 
     if (!existing) {
       pendingWrites.push({
@@ -222,6 +230,7 @@ export async function reconcileTeamPresenceForAdmin(todayDateKey: string): Promi
           employeeId: normalizedEmployeeId,
           name: trimmedName,
           designation: trimmedDesignation,
+          photoURL: trimmedPhotoUrl,
           status: user.status,
           todayDateKey: todayAttendance ? todayAttendance.dateKey : '',
           checkedInAt: todayAttendance ? todayAttendance.checkedInAt : null,
@@ -235,6 +244,7 @@ export async function reconcileTeamPresenceForAdmin(todayDateKey: string): Promi
       existing.employeeId !== normalizedEmployeeId ||
       existing.name !== trimmedName ||
       existing.designation !== trimmedDesignation ||
+      (existing.photoURL ?? '') !== trimmedPhotoUrl ||
       existing.status !== user.status;
 
     const needsCheckInSet =
@@ -252,6 +262,7 @@ export async function reconcileTeamPresenceForAdmin(todayDateKey: string): Promi
       employeeId: normalizedEmployeeId,
       name: trimmedName,
       designation: trimmedDesignation,
+      photoURL: trimmedPhotoUrl,
       status: user.status,
       updatedAt: serverTimestamp(),
     };

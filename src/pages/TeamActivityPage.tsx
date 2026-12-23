@@ -268,7 +268,12 @@ export function TeamActivityPage() {
                         <tr key={member.uid} className="align-top hover:bg-slate-50/70">
                           <td className="px-4 py-3.5 whitespace-nowrap">
                             <div className="flex items-center gap-3">
-                              <EmployeeAvatar name={member.name} status="active" size="sm" />
+                              <EmployeeAvatar
+                                name={member.name}
+                                photoURL={member.photoURL}
+                                status="active"
+                                size="sm"
+                              />
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
                                   <span className="font-semibold text-slate-900">
@@ -345,7 +350,12 @@ export function TeamActivityPage() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2.5">
-                          <EmployeeAvatar name={member.name} status="active" size="sm" />
+                          <EmployeeAvatar
+                            name={member.name}
+                            photoURL={member.photoURL}
+                            status="active"
+                            size="sm"
+                          />
                           <div className="min-w-0">
                             <p className="truncate text-sm font-semibold text-slate-900">
                               {member.name}

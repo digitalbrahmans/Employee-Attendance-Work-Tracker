@@ -117,12 +117,19 @@ service cloud.firestore {
         && isValidId(data.createdBy);
     }
 
+    function matchesOptionalPhotoUrl(target, source) {
+      return (!('photoURL' in target) && !('photoURL' in source))
+        || ('photoURL' in target && !('photoURL' in source) && target.photoURL == '')
+        || (!('photoURL' in target) && 'photoURL' in source && source.photoURL == '')
+        || ('photoURL' in target && 'photoURL' in source && target.photoURL == source.photoURL);
+    }
+
     function isValidTeamPresence(data) {
       return data.keys().hasAll([
           'uid', 'employeeId', 'name', 'designation', 'status', 'todayDateKey', 'checkedInAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'uid', 'employeeId', 'name', 'designation', 'status', 'todayDateKey', 'checkedInAt', 'updatedAt'
+          'uid', 'employeeId', 'name', 'designation', 'photoURL', 'status', 'todayDateKey', 'checkedInAt', 'updatedAt'
         ])
         && isValidId(data.uid)
         && isValidString(data.employeeId, 5, 16)
@@ -130,6 +137,7 @@ service cloud.firestore {
         && isValidString(data.name, 2, 100)
         && data.name.trim().size() >= 2
         && isValidString(data.designation, 0, 80)
+        && (!('photoURL' in data) || isValidPhotoUrl(data.photoURL))
         && data.status in ['active', 'inactive']
         && (
           (data.checkedInAt == null && data.todayDateKey == '')
@@ -330,8 +338,17 @@ service cloud.firestore {
             && incoming().designation == existing().designation
             && incoming().status == existing().status
             && ((!('phoneNumber' in existing()) && !('phoneNumber' in incoming())) || ('phoneNumber' in existing() && 'phoneNumber' in incoming() && incoming().phoneNumber == existing().phoneNumber))
-            && ((!('photoURL' in existing()) && !('photoURL' in incoming())) || ('photoURL' in existing() && 'photoURL' in incoming() && incoming().photoURL == existing().photoURL))
-            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])
+            && (
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])
+                && ((!('photoURL' in existing()) && !('photoURL' in incoming())) || ('photoURL' in existing() && 'photoURL' in incoming() && incoming().photoURL == existing().photoURL))
+              )
+              || (
+                incoming().diff(existing()).affectedKeys().hasOnly(['photoURL', 'updatedAt'])
+                && incoming().name == existing().name
+                && 'photoURL' in incoming()
+              )
+            )
           )
         );
       allow delete: if false;
@@ -351,6 +368,7 @@ service cloud.firestore {
             && incoming().employeeId == getAfter(/databases/$(database)/documents/users/$(uid)).data.employeeId
             && incoming().name == getAfter(/databases/$(database)/documents/users/$(uid)).data.name
             && incoming().designation == getAfter(/databases/$(database)/documents/users/$(uid)).data.designation
+            && matchesOptionalPhotoUrl(incoming(), getAfter(/databases/$(database)/documents/users/$(uid)).data)
             && incoming().status == getAfter(/databases/$(database)/documents/users/$(uid)).data.status
             && (
               incoming().checkedInAt == null
@@ -368,6 +386,7 @@ service cloud.firestore {
             && incoming().employeeId == getAfter(/databases/$(database)/documents/users/$(uid)).data.employeeId
             && incoming().name == getAfter(/databases/$(database)/documents/users/$(uid)).data.name
             && incoming().designation == getAfter(/databases/$(database)/documents/users/$(uid)).data.designation
+            && matchesOptionalPhotoUrl(incoming(), getAfter(/databases/$(database)/documents/users/$(uid)).data)
             && (
               incoming().checkedInAt == null
               || (
@@ -388,9 +407,10 @@ service cloud.firestore {
             && incoming().employeeId == getAfter(/databases/$(database)/documents/users/$(uid)).data.employeeId
             && incoming().name == getAfter(/databases/$(database)/documents/users/$(uid)).data.name
             && incoming().designation == getAfter(/databases/$(database)/documents/users/$(uid)).data.designation
+            && matchesOptionalPhotoUrl(incoming(), getAfter(/databases/$(database)/documents/users/$(uid)).data)
             && incoming().status == getAfter(/databases/$(database)/documents/users/$(uid)).data.status
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'employeeId', 'name', 'designation', 'status', 'todayDateKey', 'checkedInAt', 'updatedAt'
+              'employeeId', 'name', 'designation', 'photoURL', 'status', 'todayDateKey', 'checkedInAt', 'updatedAt'
             ])
             && (
               incoming().checkedInAt == null
@@ -418,6 +438,20 @@ service cloud.firestore {
             && existsAfter(/databases/$(database)/documents/users/$(uid))
             && incoming().name == getAfter(/databases/$(database)/documents/users/$(uid)).data.name
             && incoming().employeeId == existing().employeeId
+            && incoming().designation == existing().designation
+            && incoming().status == existing().status
+            && incoming().todayDateKey == existing().todayDateKey
+            && incoming().checkedInAt == existing().checkedInAt
+          )
+          || (
+            isActiveUser()
+            && uid == request.auth.uid
+            && existing().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['photoURL', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/users/$(uid))
+            && matchesOptionalPhotoUrl(incoming(), getAfter(/databases/$(database)/documents/users/$(uid)).data)
+            && incoming().employeeId == existing().employeeId
+            && incoming().name == existing().name
             && incoming().designation == existing().designation
             && incoming().status == existing().status
             && incoming().todayDateKey == existing().todayDateKey

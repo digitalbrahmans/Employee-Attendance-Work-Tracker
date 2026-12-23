@@ -28,6 +28,7 @@ export interface TeamActivityMember {
   employeeId: string;
   name: string;
   designation: string;
+  photoURL?: string;
   checkedInToday: boolean;
   checkedInAt: TimestampLike | Date | string | null;
   availability: AvailabilityStatus;
@@ -234,6 +235,7 @@ export function useTeamActivity(options: UseTeamActivityOptions = {}): UseTeamAc
         employeeId: presence.employeeId,
         name: presence.name,
         designation: presence.designation,
+        photoURL: presence.photoURL,
         checkedInToday,
         checkedInAt: checkedInToday ? presence.checkedInAt : null,
         availability,

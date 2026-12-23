@@ -240,7 +240,12 @@ export function EmployeeProfilePage() {
       <Card padding="lg">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <EmployeeAvatar name={employee.name} status={employee.status} size="lg" />
+            <EmployeeAvatar
+              name={employee.name}
+              photoURL={employee.photoURL}
+              status={employee.status}
+              size="lg"
+            />
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <EmployeeIdChip employeeId={employee.employeeId} className="px-2.5 py-1 text-sm" />

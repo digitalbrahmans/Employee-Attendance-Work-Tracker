@@ -13,6 +13,7 @@ export const VALIDATION_LIMITS = {
   websiteNameMin: 2,
   websiteNameMax: 120,
   websiteUrlMax: 500,
+  photoUrlMax: 500,
   clientNameMax: 100,
   workDescriptionMin: 3,
   workDescriptionMax: 500,

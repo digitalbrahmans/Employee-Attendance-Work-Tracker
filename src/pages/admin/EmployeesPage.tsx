@@ -377,7 +377,12 @@ export function EmployeesPage() {
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
-                          <EmployeeAvatar name={emp.name} status={emp.status} size="sm" />
+                          <EmployeeAvatar
+                            name={emp.name}
+                            photoURL={emp.photoURL}
+                            status={emp.status}
+                            size="sm"
+                          />
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <Link
@@ -472,7 +477,12 @@ export function EmployeesPage() {
                 <Card key={emp.uid} padding="md">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
-                      <EmployeeAvatar name={emp.name} status={emp.status} size="md" />
+                      <EmployeeAvatar
+                        name={emp.name}
+                        photoURL={emp.photoURL}
+                        status={emp.status}
+                        size="md"
+                      />
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Link

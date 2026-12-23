@@ -141,7 +141,7 @@ sequenceDiagram
 1. `counters/employeeId` (singleton monotonic counter document, Admin-only in `firestore.rules`)
 2. `employeeIds/{employeeId}` (atomic uniqueness & retired-ID lock documents, Admin-only in `firestore.rules`)
 3. `users/{uid}` (canonical employee and admin profiles — Admin or self-read only to protect PII)
-4. `teamPresence/{uid}` (minimal non-PII live presence projection: `uid`, `employeeId`, `name`, `designation`, `status`, `todayDateKey`, `checkedInAt`, `updatedAt`)
+4. `teamPresence/{uid}` (minimal non-PII live presence projection: `uid`, `employeeId`, `name`, `designation`, optional `photoURL`, `status`, `todayDateKey`, `checkedInAt`, `updatedAt`)
 5. `websites/{websiteId}` (client websites registry)
 6. `attendance/{uid}_{YYYY-MM-DD}` (daily IST check-ins)
 7. `workSessions/{sessionId}` (concurrent task-based website work sessions with `expiresAt` TTL support)
@@ -167,7 +167,7 @@ sequenceDiagram
 | `name` | `string` | Full name (2–100 chars). |
 | `email` | `string` | Lowercase company email, unique. |
 | `phoneNumber` | `string` | Optional contact phone number (0–30 chars). |
-| `photoURL` | `string` | Optional HTTPS profile photo URL (0–500 chars; photo upload paused while Firebase Storage is not provisioned on free tier). |
+| `photoURL` | `string` | Optional public `https://` profile photo URL (0–500 chars; empty `""` restores initials fallback; no Firebase Storage/Base64). |
 | `role` | `'admin' \| 'employee'` | Authorization role. |
 | `designation` | `string` | Optional job title (0–80 chars). |
 | `status` | `'active' \| 'inactive'` | Inactive users cannot log in or read/write data. |
@@ -182,6 +182,7 @@ sequenceDiagram
 | `employeeId` | `string` | `DB###` Employee ID synced from `users/{uid}`. |
 | `name` | `string` | Display name synced from `users/{uid}`. |
 | `designation` | `string` | Optional studio role/title synced from `users/{uid}`. |
+| `photoURL` | `string` | Optional public `https://` avatar URL synced from `users/{uid}` (0–500 chars). |
 | `status` | `'active' \| 'inactive'` | Active accounts only are returned in active Team Activity queries (`status == 'active'`). |
 | `todayDateKey` | `string` | `YYYY-MM-DD` (IST) of latest check-in, or `""` if not yet checked in. |
 | `checkedInAt` | `Timestamp \| null` | Matches `attendance/{uid}_{todayDateKey}.checkedInAt`, or `null`. |
@@ -333,8 +334,8 @@ To stay well within Firestore read/update limits while delivering instant live u
 1. **Zero Public Signup:** Firebase Console Email/Password self-registration is never exposed in UI; Firebase Security Rules block unauthenticated reads/writes completely (`allow read, write: if false` default deny).
 2. **Firestore Security Rules (`firestore.rules`):**
    - Helper functions: `isSignedIn()`, `isActiveUser()`, `isAdmin()`, `isBootstrappedAdmin()`.
-   - `users`: Strict self-get/list or Admin read (`email`/`phoneNumber` PII never exposed to other employees); Admin controls all employee lifecycle/identity edits, while active verified users may self-update strictly `['name', 'updatedAt']` on their own document.
-   - `teamPresence`: Active verified users can list `status == 'active'` docs (minimal non-PII fields only); Admin writes are cross-checked against `getAfter(/users/$(uid))` and `attendance`; employees may only self-initialize (`getAfter(/users/$(uid))`), sync `todayDateKey`/`checkedInAt` matching `getAfter(/attendance/$(uid + '_' + todayDateKey))`, or atomically sync `['name', 'updatedAt']` matching `getAfter(/users/$(uid)).data.name`.
+   - `users`: Strict self-get/list or Admin read (`email`/`phoneNumber` PII never exposed to other employees); Admin controls all employee lifecycle/identity edits, while active verified users may self-update strictly `['name', 'updatedAt']` or `['photoURL', 'updatedAt']` on their own document.
+   - `teamPresence`: Active verified users can list `status == 'active'` docs (minimal non-PII fields only, including optional `photoURL`); Admin writes are cross-checked against `getAfter(/users/$(uid))` and `attendance`; employees may only self-initialize (`getAfter(/users/$(uid))`), sync `todayDateKey`/`checkedInAt` matching `getAfter(/attendance/$(uid + '_' + todayDateKey))`, or atomically sync `['name', 'updatedAt']` or `['photoURL', 'updatedAt']` matching `getAfter(/users/$(uid)).data`.
    - `websites`: Active authenticated users can read; only Admin can create/update; deletes denied.
    - `attendance`: Active employees can create their own daily check-in (`{uid}_{dateKey}` matching IST `request.time`) and read their own history; Admin can read/update/delete.
    - `workSessions` & `workSessionLocks`: Active authenticated users can read `active` sessions and their own sessions; creates/stops validated against non-archived websites, `workSessionLocks`, and `request.time`.
