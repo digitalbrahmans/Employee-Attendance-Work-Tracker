@@ -67,6 +67,22 @@ export function isValidHttpUrl(value: string): boolean {
   }
 }
 
+export function isValidPhotoUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return true;
+  }
+  if (trimmed.length > 500 || /\s/.test(trimmed)) {
+    return false;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function isValidWebsiteName(value: string): boolean {
   const trimmed = value.trim();
   return (

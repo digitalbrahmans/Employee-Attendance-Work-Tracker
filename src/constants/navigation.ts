@@ -12,6 +12,7 @@ export interface NavItem {
     | 'globe'
     | 'activity'
     | 'bar-chart-3'
+    | 'user'
     | 'settings'
     | 'shield-check'
     | 'log-in';
@@ -85,6 +86,14 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     description: 'Attendance and work session summaries with CSV export',
   },
   {
+    id: 'my-profile',
+    label: 'My Profile',
+    path: ROUTES.profile,
+    icon: 'user',
+    section: 'account',
+    description: 'View account details and edit your display name',
+  },
+  {
     id: 'settings',
     label: 'Settings',
     path: ROUTES.settings,
@@ -134,6 +143,10 @@ export const ROUTE_TITLES: Record<string, { title: string; subtitle: string }> =
   [ROUTES.reports]: {
     title: 'Reports',
     subtitle: 'Historical attendance, session aggregations, and CSV exports',
+  },
+  [ROUTES.profile]: {
+    title: 'My Profile',
+    subtitle: 'Personal identity details and self-service profile settings',
   },
   [ROUTES.settings]: {
     title: 'Settings',

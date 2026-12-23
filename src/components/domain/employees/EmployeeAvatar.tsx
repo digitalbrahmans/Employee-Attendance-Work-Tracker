@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { cn } from '@/src/utils/cn';
+import { isValidPhotoUrl } from '@/src/utils/validators';
 import type { AccountStatus } from '@/src/types';
 
 function getInitials(name: string): string {
@@ -17,35 +19,67 @@ function getInitials(name: string): string {
 
 export function EmployeeAvatar({
   name,
+  photoURL,
   status,
   size = 'md',
+  shape = 'rounded',
   className,
 }: {
   name: string;
+  photoURL?: string;
   status?: AccountStatus;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+  shape?: 'rounded' | 'circle';
   className?: string;
 }) {
+  const [imageError, setImageError] = useState(false);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [photoURL]);
+
+  const shapeClass =
+    shape === 'circle'
+      ? 'rounded-full'
+      : size === 'lg' || size === 'xl'
+        ? 'rounded-xl'
+        : 'rounded-lg';
+
   const sizeClasses = {
-    sm: 'h-9 w-9 text-xs rounded-lg',
-    md: 'h-10 w-10 text-sm rounded-lg',
-    lg: 'h-16 w-16 text-lg rounded-xl',
+    sm: 'h-9 w-9 text-xs',
+    md: 'h-10 w-10 text-sm',
+    lg: 'h-16 w-16 text-lg',
+    xl: 'h-20 w-20 text-xl',
   }[size];
+
+  const trimmedUrl = (photoURL ?? '').trim();
+  const canRenderImage = Boolean(trimmedUrl && isValidPhotoUrl(trimmedUrl) && !imageError);
 
   return (
     <div
       className={cn(
         'relative inline-flex shrink-0 items-center justify-center border border-slate-200 bg-slate-900 font-semibold tracking-tight text-white select-none',
         sizeClasses,
+        shapeClass,
         className,
       )}
       aria-hidden="true"
     >
-      <span>{getInitials(name)}</span>
+      {canRenderImage ? (
+        <img
+          src={trimmedUrl}
+          alt=""
+          onError={() => setImageError(true)}
+          className={cn('h-full w-full object-cover', shapeClass)}
+        />
+      ) : (
+        <span>{getInitials(name)}</span>
+      )}
       {status ? (
         <span
           className={cn(
             'absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-white',
+            size === 'xl' && 'right-0.5 bottom-0.5 h-3.5 w-3.5',
             status === 'active' ? 'bg-emerald-500' : 'bg-red-500',
           )}
         />

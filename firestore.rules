@@ -86,21 +86,31 @@ service cloud.firestore {
     }
 
     // --- Validation Blueprints ---
+    function isValidPhotoUrl(url) {
+      return url == ''
+        || (
+          isValidString(url, 10, 500)
+          && url.matches('^https://([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+([a-zA-Z]{2,63}|[xX][nN]--[a-zA-Z0-9]{2,59})(:[1-9][0-9]{0,4})?([/?#][^\\s]*)?$')
+        );
+    }
+
     function isValidUserProfile(data) {
       return data.keys().hasAll([
           'uid', 'employeeId', 'name', 'email', 'role', 'designation', 'status', 'createdAt', 'updatedAt', 'createdBy'
         ])
         && data.keys().hasOnly([
-          'uid', 'employeeId', 'name', 'email', 'role', 'designation', 'status', 'createdAt', 'updatedAt', 'createdBy', 'phoneNumber'
+          'uid', 'employeeId', 'name', 'email', 'role', 'designation', 'status', 'createdAt', 'updatedAt', 'createdBy', 'phoneNumber', 'photoURL'
         ])
         && isValidId(data.uid)
         && isValidString(data.employeeId, 5, 16)
         && data.employeeId.matches('^DB[0-9]{3,}$')
         && isValidString(data.name, 2, 100)
+        && data.name.trim().size() >= 2
         && isValidString(data.email, 5, 254)
         && data.role in ['admin', 'employee']
         && isValidString(data.designation, 0, 80)
         && (!('phoneNumber' in data) || isValidString(data.phoneNumber, 0, 30))
+        && (!('photoURL' in data) || isValidPhotoUrl(data.photoURL))
         && data.status in ['active', 'inactive']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp
@@ -118,6 +128,7 @@ service cloud.firestore {
         && isValidString(data.employeeId, 5, 16)
         && data.employeeId.matches('^DB[0-9]{3,}$')
         && isValidString(data.name, 2, 100)
+        && data.name.trim().size() >= 2
         && isValidString(data.designation, 0, 80)
         && data.status in ['active', 'inactive']
         && (
@@ -295,8 +306,7 @@ service cloud.firestore {
             && incoming().status == 'active'
           )
         );
-      allow update: if isAdmin()
-        && isValidId(uid)
+      allow update: if isValidId(uid)
         && isValidUserProfile(incoming())
         && incoming().uid == existing().uid
         && incoming().createdAt == existing().createdAt
@@ -304,8 +314,25 @@ service cloud.firestore {
         && incoming().role == existing().role
         && incoming().updatedAt == request.time
         && (
-          incoming().employeeId == existing().employeeId
-          || hasValidEmployeeIdLockAfter(uid, incoming().employeeId)
+          (
+            isAdmin()
+            && (
+              incoming().employeeId == existing().employeeId
+              || hasValidEmployeeIdLockAfter(uid, incoming().employeeId)
+            )
+          )
+          || (
+            isActiveUser()
+            && request.auth.uid == uid
+            && existing().status == 'active'
+            && incoming().employeeId == existing().employeeId
+            && incoming().email == existing().email
+            && incoming().designation == existing().designation
+            && incoming().status == existing().status
+            && ((!('phoneNumber' in existing()) && !('phoneNumber' in incoming())) || ('phoneNumber' in existing() && 'phoneNumber' in incoming() && incoming().phoneNumber == existing().phoneNumber))
+            && ((!('photoURL' in existing()) && !('photoURL' in incoming())) || ('photoURL' in existing() && 'photoURL' in incoming() && incoming().photoURL == existing().photoURL))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])
+          )
         );
       allow delete: if false;
     }
@@ -337,9 +364,10 @@ service cloud.firestore {
             isActiveUser()
             && uid == request.auth.uid
             && incoming().status == 'active'
-            && incoming().employeeId == userData(uid).employeeId
-            && incoming().name == userData(uid).name
-            && incoming().designation == userData(uid).designation
+            && existsAfter(/databases/$(database)/documents/users/$(uid))
+            && incoming().employeeId == getAfter(/databases/$(database)/documents/users/$(uid)).data.employeeId
+            && incoming().name == getAfter(/databases/$(database)/documents/users/$(uid)).data.name
+            && incoming().designation == getAfter(/databases/$(database)/documents/users/$(uid)).data.designation
             && (
               incoming().checkedInAt == null
               || (
@@ -381,6 +409,19 @@ service cloud.firestore {
             && incoming().checkedInAt != null
             && existsAfter(/databases/$(database)/documents/attendance/$(uid + '_' + incoming().todayDateKey))
             && incoming().checkedInAt == getAfter(/databases/$(database)/documents/attendance/$(uid + '_' + incoming().todayDateKey)).data.checkedInAt
+          )
+          || (
+            isActiveUser()
+            && uid == request.auth.uid
+            && existing().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/users/$(uid))
+            && incoming().name == getAfter(/databases/$(database)/documents/users/$(uid)).data.name
+            && incoming().employeeId == existing().employeeId
+            && incoming().designation == existing().designation
+            && incoming().status == existing().status
+            && incoming().todayDateKey == existing().todayDateKey
+            && incoming().checkedInAt == existing().checkedInAt
           )
         );
       allow delete: if false;

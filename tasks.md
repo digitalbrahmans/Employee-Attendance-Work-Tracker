@@ -22,12 +22,12 @@
 | **Phase 7** | Work Tracking (Task-Based + Retention Prep) | 6 | 0 | 6 | 0 | 0 | 0% |
 | **Phase 8** | Real-Time Team Activity | 4 | 4 | 0 | 0 | 0 | 100% |
 | **Phase 9** | Reports & CSV Export | 4 | 4 | 0 | 0 | 0 | 100% |
-| **Phase 10** | UI Polish & Responsive Design | 4 | 1 | 3 | 0 | 0 | 25% |
+| **Phase 10** | UI Polish & Responsive Design | 6 | 1 | 5 | 0 | 0 | 17% |
 | **Phase 11** | Security Testing | 4 | 0 | 0 | 0 | 4 | 0% |
 | **Phase 12** | Deployment | 3 | 0 | 0 | 0 | 3 | 0% |
-| **Total** | **All Phases** | **51** | **31** | **12** | **1** | **7** | **61%** |
+| **Total** | **All Phases** | **53** | **31** | **14** | **1** | **7** | **58%** |
 
-> **Audit Note:** Phases 1–9 core implementation is in place in the codebase (except T4.3 deferred for IAM), and Phase 10 UI/responsive/accessibility polish is implemented with static lint/build/rules audit passing (`T10.4` `[x]`). Only live-verified tasks carry `[x]` (plus `T10.4` static codebase compliance). `T10.1`–`T10.3` remain `[~]` awaiting manual browser/device checks. Further Data Cleanup, Manual Deletion, Automatic Deletion, or 7-Day Retention work remains postponed to a future phase.
+> **Audit Note:** Phases 1–9 core implementation is in place in the codebase (except T4.3 deferred for IAM), and Phase 10 UI/responsive/accessibility polish (`T10.1`–`T10.4`) plus the Employee Self-Service Profile (`T10.5`–`T10.6`) are implemented with static lint/build/rules audit passing (`T10.4` `[x]`). Only live-verified tasks carry `[x]` (plus `T10.4` static codebase compliance). `T10.1`–`T10.3` and `T10.5`–`T10.6` remain `[~]` awaiting manual `firestore.rules` publish and browser/device verification with `DB001` & `DB002`. Profile photo upload remains paused because Firebase Storage is not provisioned on the current free-tier setup. Further Data Cleanup, Manual Deletion, Automatic Deletion, or 7-Day Retention work remains postponed to a future phase.
 
 ---
 
@@ -210,6 +210,12 @@
 - **T10.4** — Verify zero prohibited patterns (`window.alert`, inline layout styles, hardcoded mock records, `localStorage` data persistence).
   - **Priority:** P0 | **Dependencies:** T10.1 | **Status:** `[x]` Completed (Codebase audit passed: zero `window.alert`/`window.confirm`/`window.open`, zero inline `style={{...}}`, zero mock records, `localStorage` limited strictly to UI sidebar collapse preference in `useSidebarState.ts`, plus `npm run lint`, `npm run lint:rules`, and `npm run build` clean)
   - **Acceptance Criteria:** Codebase audit passes 100% compliance with `rules.md`.
+- **T10.5** — Build Employee Self-Service `My Profile` page (`/profile` under `Account` navigation) with circular avatar fallback, read-only protected identity details, and `updateOwnProfile` atomic `users/{uid}` + `teamPresence/{uid}` name update.
+  - **Priority:** P1 | **Dependencies:** T4.5, T8.1, T10.1 | **Status:** `[~]` In Progress (Implemented & lint/build verified; Firebase Storage photo upload paused due to free-tier/unprovisioned Storage limitation without billing/Base64 workarounds; awaiting live browser verification with `DB001` and `DB002`)
+  - **Acceptance Criteria:** Authenticated active users can update only their Full Name while protected fields remain read-only, with live updates reflected in Header, Sidebar, and Team Activity without modifying historical attendance/work session snapshots.
+- **T10.6** — Harden `firestore.rules` and `firebase-blueprint.json` for employee self-service `name` updates (`users/{uid}` `affectedKeys().hasOnly(['name', 'updatedAt'])` + atomic `teamPresence/{uid}` `getAfter` name sync) and optional `photoURL` HTTPS validation.
+  - **Priority:** P0 | **Dependencies:** T10.5 | **Status:** `[~]` In Progress (`npm run lint:rules` clean; awaiting manual `firestore.rules` publish to `employee-tracking-system-ff6aa` and adversarial verification with `DB001` & `DB002`)
+  - **Acceptance Criteria:** Active employees can update only their own `name` and synced `teamPresence/{uid}.name`; attempts to alter `employeeId`, `email`, `designation`, `role`, `status`, or another UID fail with `PERMISSION_DENIED`.
 
 ---
 

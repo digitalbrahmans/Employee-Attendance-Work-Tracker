@@ -78,7 +78,7 @@ flowchart TB
 - `src/contexts/AuthContext.tsx` — Tracks `firebaseUser`, `profile`, `role`, `authReady`, and sign-in/sign-out methods; blocks access if `profile.status !== 'active'`.
 - `src/hooks/` — Custom hooks (`useTeamActivity`, `useMyWorkSessions`, `useAdminWorkMonitor`, `useAdminReports`, `useWebsites`, `useTodayAttendance`, `useIstClock`).
 - `src/components/` — Reusable UI primitives (buttons, modals, conflict warning dialog, status badges, tables, skeletons) and layout shell (Sidebar, Header).
-- `src/pages/` — Route views for Login, Employee Dashboard, Team Activity, My Attendance, My Work History, and Admin pages (Overview, Employees, Websites, Attendance Logs, Live Monitor, Work History & Reports).
+- `src/pages/` — Route views for Login, Employee Dashboard, Team Activity, My Attendance, My Work History, My Profile (`/profile`), Settings, and Admin pages (Overview, Employees, Websites, Attendance Logs, Live Monitor, Work History & Reports).
 
 ### 4.2 Auth Readiness Gate
 No Firestore `onSnapshot` listener or authenticated API call runs until `AuthContext` resolves `authReady === true`, `firebaseUser !== null`, and `profile?.status === 'active'`.
@@ -167,6 +167,7 @@ sequenceDiagram
 | `name` | `string` | Full name (2–100 chars). |
 | `email` | `string` | Lowercase company email, unique. |
 | `phoneNumber` | `string` | Optional contact phone number (0–30 chars). |
+| `photoURL` | `string` | Optional HTTPS profile photo URL (0–500 chars; photo upload paused while Firebase Storage is not provisioned on free tier). |
 | `role` | `'admin' \| 'employee'` | Authorization role. |
 | `designation` | `string` | Optional job title (0–80 chars). |
 | `status` | `'active' \| 'inactive'` | Inactive users cannot log in or read/write data. |
@@ -332,8 +333,8 @@ To stay well within Firestore read/update limits while delivering instant live u
 1. **Zero Public Signup:** Firebase Console Email/Password self-registration is never exposed in UI; Firebase Security Rules block unauthenticated reads/writes completely (`allow read, write: if false` default deny).
 2. **Firestore Security Rules (`firestore.rules`):**
    - Helper functions: `isSignedIn()`, `isActiveUser()`, `isAdmin()`, `isBootstrappedAdmin()`.
-   - `users`: Strict self-get/list or Admin read (`email`/`phoneNumber` PII never exposed to other employees); writes restricted to Admin (plus hardened `DB001` initial Admin bootstrap).
-   - `teamPresence`: Active verified users can list `status == 'active'` docs (minimal non-PII fields only); Admin writes are cross-checked against `getAfter(/users/$(uid))` and `attendance`; employees may only self-initialize (`checkedInAt == null`) or sync `todayDateKey`/`checkedInAt` matching `getAfter(/attendance/$(uid + '_' + todayDateKey))`.
+   - `users`: Strict self-get/list or Admin read (`email`/`phoneNumber` PII never exposed to other employees); Admin controls all employee lifecycle/identity edits, while active verified users may self-update strictly `['name', 'updatedAt']` on their own document.
+   - `teamPresence`: Active verified users can list `status == 'active'` docs (minimal non-PII fields only); Admin writes are cross-checked against `getAfter(/users/$(uid))` and `attendance`; employees may only self-initialize (`getAfter(/users/$(uid))`), sync `todayDateKey`/`checkedInAt` matching `getAfter(/attendance/$(uid + '_' + todayDateKey))`, or atomically sync `['name', 'updatedAt']` matching `getAfter(/users/$(uid)).data.name`.
    - `websites`: Active authenticated users can read; only Admin can create/update; deletes denied.
    - `attendance`: Active employees can create their own daily check-in (`{uid}_{dateKey}` matching IST `request.time`) and read their own history; Admin can read/update/delete.
    - `workSessions` & `workSessionLocks`: Active authenticated users can read `active` sessions and their own sessions; creates/stops validated against non-archived websites, `workSessionLocks`, and `request.time`.

@@ -10,6 +10,7 @@ export const ROUTES = {
   websites: '/websites',
   teamActivity: '/team-activity',
   reports: '/reports',
+  profile: '/profile',
   settings: '/settings',
   unauthorized: '/unauthorized',
 } as const;

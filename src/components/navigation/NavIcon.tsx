@@ -8,6 +8,7 @@ import {
   LogIn,
   Settings,
   ShieldCheck,
+  User,
   Users,
 } from 'lucide-react';
 import type { NavItem } from '@/src/constants/navigation';
@@ -29,6 +30,8 @@ export function NavIcon({ name, className }: { name: NavItem['icon']; className?
       return <Activity {...props} />;
     case 'bar-chart-3':
       return <BarChart3 {...props} />;
+    case 'user':
+      return <User {...props} />;
     case 'settings':
       return <Settings {...props} />;
     case 'shield-check':

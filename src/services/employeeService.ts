@@ -9,7 +9,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { FIRESTORE_COLLECTIONS } from '@/src/constants/app';
-import { handleFirestoreError, OperationType } from '@/src/firebase';
+import { getFirebaseAuth, handleFirestoreError, OperationType } from '@/src/firebase';
 import { firebaseService, requireFirestoreDb } from '@/src/services/firebaseService';
 import type { AccountStatus, AttendanceRecord, UserProfile, WorkSession } from '@/src/types';
 import { toDate } from '@/src/utils/timezone';
@@ -52,6 +52,10 @@ export interface UpdateEmployeeProfileInput {
 export interface ActorIdentity {
   uid: string;
   email: string;
+}
+
+export interface UpdateOwnProfileInput {
+  name: string;
 }
 
 export interface EmployeeActivitySnapshot {
@@ -656,6 +660,124 @@ export async function updateEmployeeAccountStatus(
       );
     } catch (wrapped) {
       mapActionError(wrapped, 'Failed to update employee account status.');
+    }
+  }
+}
+
+export async function updateOwnProfile(
+  uid: string,
+  input: UpdateOwnProfileInput,
+): Promise<UserProfile> {
+  const safeUid = uid.trim();
+  const trimmedName = input.name.trim();
+
+  if (!isValidFirebaseUid(safeUid)) {
+    throw new EmployeeServiceError('INVALID_UID', 'Invalid user account identifier.');
+  }
+
+  const currentAuthUid = getFirebaseAuth()?.currentUser?.uid;
+  if (!currentAuthUid || currentAuthUid !== safeUid) {
+    throw new EmployeeServiceError(
+      'AUTH_MISMATCH',
+      'You can only update your own signed-in profile.',
+    );
+  }
+
+  if (!isValidEmployeeName(trimmedName)) {
+    throw new EmployeeServiceError(
+      'INVALID_NAME',
+      'Full name must be between 2 and 100 characters.',
+    );
+  }
+
+  const db = requireFirestoreDb();
+  let updatedSnapshot: UserProfile | null = null;
+
+  try {
+    await runTransaction(db, async (transaction) => {
+      const userRef = firebaseService.userDoc(safeUid);
+      const teamPresenceRef = firebaseService.teamPresenceDoc(safeUid);
+
+      const [userSnap, teamPresenceSnap] = await Promise.all([
+        transaction.get(userRef),
+        transaction.get(teamPresenceRef),
+      ]);
+
+      if (!userSnap.exists()) {
+        throw new EmployeeServiceError('NOT_FOUND', 'Your employee profile could not be found.');
+      }
+
+      const current = userSnap.data();
+      if (current.status !== 'active') {
+        throw new EmployeeServiceError(
+          'ACCOUNT_INACTIVE',
+          'Inactive accounts cannot update profile details.',
+        );
+      }
+
+      if (current.name.trim() === trimmedName) {
+        updatedSnapshot = current;
+        return;
+      }
+
+      const now = serverTimestamp();
+
+      // Strictly update only name and updatedAt on users/{uid}; protected fields remain untouched.
+      transaction.update(userRef, {
+        name: trimmedName,
+        updatedAt: now,
+      });
+
+      // Keep non-PII live Team Activity projection synced atomically without rewriting historical records.
+      if (teamPresenceSnap.exists()) {
+        transaction.update(teamPresenceRef, {
+          name: trimmedName,
+          updatedAt: now,
+        });
+      } else {
+        transaction.set(teamPresenceRef, {
+          uid: safeUid,
+          employeeId: current.employeeId.trim().toUpperCase(),
+          name: trimmedName,
+          designation: (current.designation ?? '').trim(),
+          status: 'active',
+          todayDateKey: '',
+          checkedInAt: null,
+          updatedAt: now,
+        });
+      }
+    });
+
+    if (updatedSnapshot) {
+      return updatedSnapshot;
+    }
+
+    const updated = await firebaseService.getUserProfile(safeUid);
+    if (!updated) {
+      throw new EmployeeServiceError(
+        'NOT_FOUND',
+        'Updated profile was saved, but could not be reloaded.',
+      );
+    }
+    return updated;
+  } catch (error) {
+    if (error instanceof EmployeeServiceError) {
+      throw error;
+    }
+    const raw = error instanceof Error ? error.message : String(error);
+    if (raw.includes('permission-denied') || raw.includes('Missing or insufficient permissions')) {
+      throw new EmployeeServiceError(
+        'PERMISSION_DENIED',
+        'Profile update was rejected by Firestore Security Rules. Verify your account is active and latest rules are published.',
+      );
+    }
+    try {
+      handleFirestoreError(error, OperationType.UPDATE, `${FIRESTORE_COLLECTIONS.users}/${safeUid}`);
+    } catch (wrapped) {
+      throw new EmployeeServiceError(
+        'OPERATION_FAILED',
+        wrapped instanceof Error ? wrapped.message : 'Unable to save profile changes right now.',
+      );
     }
   }
 }

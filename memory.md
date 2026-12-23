@@ -149,9 +149,17 @@
   - Hardened shared UI primitives (`Button`, `ButtonLink`, `Input`, `Select`, `Textarea`, `Modal`, `EmptyState`, `ToastContext`) and layout navigation (`AppShell` skip link, `Sidebar` drawer focus restoration & `aria-expanded`) with full keyboard focus trapping, `aria-describedby` error/helper wiring, body scroll locking, and `prefers-reduced-motion` support.
   - Eliminated nested `<Link><Button>` interactive elements using semantic `ButtonLink`, standardized `role="tablist"`/`role="tab"`/`aria-selected` with `focus-visible` outlines, aligned `xs` filter labels and `rightIcon` pagination across all employee and admin views, fixed narrow `375px` layout wrapping (`SettingsPage`, `DeleteAttendanceModal`, `ReportsPage`, `TeamActivityPage`), and verified `T10.4` codebase compliance with `rules.md`.
 
+- **Employee Self-Service Profile (`My Profile`, Implemented, Pending Rules Publish & Live Verification):**
+  - Added `My Profile` (`/profile`) under the `Account` navigation section (`src/constants/routes.ts`, `src/constants/navigation.ts`, `NavIcon.tsx`, `src/App.tsx`, `src/pages/MyProfilePage.tsx`), accessible to authenticated active employees and Admin.
+  - Added optional `photoURL` (`https://` only, no Base64 `data:` URIs) to `UserProfile` (`src/types/index.ts`, `firebase-blueprint.json`), `isValidPhotoUrl` (`src/utils/validators.ts`), and `EmployeeAvatar.tsx` (circular `shape="circle"` + `xl` size + image fallback to initials).
+  - Added `updateOwnProfile` in `src/services/employeeService.ts` using an atomic Firestore `runTransaction` to update `users/{uid}.name` and `teamPresence/{uid}.name` without modifying `employeeId`, `email`, `designation`, `role`, `status`, or historical `attendance` / `workSessions` `employeeName` snapshots.
+  - Hardened `firestore.rules` so active employees can update ONLY `['name', 'updatedAt']` on their own `users/{uid}` document and atomically sync `['name', 'updatedAt']` on `teamPresence/{uid}` verified against `getAfter(/users/$(uid)).data.name`.
+  - **Firebase Storage Limitation:** Firebase Storage is not provisioned/enabled in the repository (`no storage.rules`, `no firebase.json`, `VITE_FIREBASE_STORAGE_BUCKET` unrequired/unset) and enabling default Cloud Storage buckets requires Blaze billing on newer Firebase projects. Photo upload is paused without enabling billing or storing Base64 images in Firestore.
+
 ### Pending Work
+- Publish updated `firestore.rules` to `employee-tracking-system-ff6aa` and perform live verification of Employee Self-Service Profile (`My Profile`) with both `DB001` and `DB002`.
 - Phase 10 manual browser & device verification (`T10.1`–`T10.3` at `375px`/`768px`/`1280px+` and keyboard walkthrough).
-- Remaining live verification items (`T4.2` / `T6.1` / `T6.4` / `T7.1`–`T7.6`).
+- Remaining live verification items (`T4.2` / `T6.1` / `T6.4` / `T7.1`–`T7.6` / `T10.5`–`T10.6`).
 - Data Cleanup / Manual Deletion / Automatic Deletion / 7-day Retention work remains **postponed** for a future phase.
 - Phases 11 through 12 (`T11.1` through `T12.3` in `tasks.md`) remain `[ ] Not Started`.
 
